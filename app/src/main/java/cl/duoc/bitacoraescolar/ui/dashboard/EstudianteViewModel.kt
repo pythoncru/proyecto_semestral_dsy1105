@@ -8,11 +8,15 @@ import cl.duoc.bitacoraescolar.data.model.EstadoRegistro
 import cl.duoc.bitacoraescolar.data.model.EvidenciaEntity
 import cl.duoc.bitacoraescolar.data.model.RecordatorioEntity
 import cl.duoc.bitacoraescolar.data.model.RegistroEntity
+import cl.duoc.bitacoraescolar.data.network.FeriadoDto
 import cl.duoc.bitacoraescolar.data.repository.BitacoraRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.collections.emptyList
 
 class EstudianteViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = BitacoraRepository(application)
@@ -145,6 +149,14 @@ class EstudianteViewModel(application: Application) : AndroidViewModel(applicati
             } catch (e: Exception) {
                 onComplete(false, e.message ?: "No se pudo eliminar la imagen.")
             }
+        }
+    }
+    private val _feriados = MutableStateFlow<List<FeriadoDto>>(emptyList())
+    val feriados: StateFlow<List<FeriadoDto>> = _feriados.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _feriados.value = repository.obtenerFeriados()
         }
     }
 

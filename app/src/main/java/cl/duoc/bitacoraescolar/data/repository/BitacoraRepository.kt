@@ -9,6 +9,11 @@ import cl.duoc.bitacoraescolar.data.model.RecordatorioEntity
 import cl.duoc.bitacoraescolar.data.model.RegistroEntity
 import cl.duoc.bitacoraescolar.data.model.UsuarioEntity
 import kotlinx.coroutines.flow.Flow
+import android.util.Log
+import cl.duoc.bitacoraescolar.data.network.RegistroDto
+import cl.duoc.bitacoraescolar.data.network.RetrofitClient
+import cl.duoc.bitacoraescolar.data.network.ExternalRetrofitClient
+import cl.duoc.bitacoraescolar.data.network.FeriadoDto
 
 class BitacoraRepository(context: Context) {
     private val db = AppDatabase.getDatabase(context)
@@ -17,6 +22,8 @@ class BitacoraRepository(context: Context) {
     private val bitacoraDao = db.bitacoraDao()
     private val registroDao = db.registroDao()
     private val recordatorioDao = db.recordatorioDao()
+
+    private val apiService = RetrofitClient.apiService
 
     suspend fun login(email: String, password: String): Result<UsuarioEntity> {
         val user = usuarioDao.getUsuarioByEmail(email.trim())
@@ -62,11 +69,58 @@ class BitacoraRepository(context: Context) {
         registroDao.getRegistroByBitacoraYEstudiante(bitacoraId, estudianteId)
 
     suspend fun guardarRegistro(registro: RegistroEntity): Long {
-        return if (registro.id == 0L) {
+        val localId = if (registro.id == 0L) {
             registroDao.insertRegistro(registro)
         } else {
             registroDao.updateRegistro(registro)
             registro.id
+        }
+
+        // Sincronizar con el backend Spring Boot (/api/registros)
+        try {
+            val bitacora = bitacoraDao.getBitacoraById(registro.bitacoraId)
+            val tituloEnvio = bitacora?.titulo?.takeIf { it.isNotBlank() }
+                ?: "Registro Bitácora #${registro.bitacoraId}"
+            val descripcionEnvio = registro.contenido.ifBlank { "Sin contenido" }
+
+            val dto = RegistroDto(
+                id = if (registro.id == 0L) null else registro.id,
+                titulo = tituloEnvio,
+                descripcion = descripcionEnvio
+            )
+
+            val response = if (registro.id == 0L) {
+                apiService.crearRegistro(dto)
+            } else {
+                apiService.actualizarRegistro(registro.id, dto)
+            }
+
+            if (response.isSuccessful) {
+                Log.d("API_BITACORA", "Sincronizado con MySQL: ${response.body()}")
+            } else {
+                Log.e("API_BITACORA", "Error HTTP ${response.code()}: ${response.errorBody()?.string()}")
+            }
+        } catch (e: Exception) {
+            Log.e("API_BITACORA", "No se pudo conectar al servidor: ${e.message}")
+        }
+
+        return localId
+    }
+
+    suspend fun obtenerRegistrosRemotos(): List<RegistroDto> {
+        return try {
+            val response = apiService.listarRegistros()
+            if (response.isSuccessful) response.body() ?: emptyList() else emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun eliminarRegistroRemoto(id: Long): Boolean {
+        return try {
+            apiService.eliminarRegistro(id).isSuccessful
+        } catch (e: Exception) {
+            false
         }
     }
 
@@ -84,5 +138,13 @@ class BitacoraRepository(context: Context) {
     fun getRecordatorios(): Flow<List<RecordatorioEntity>> = recordatorioDao.getAllRecordatorios()
     suspend fun marcarRecordatorioCompletado(id: Long, completado: Boolean) {
         recordatorioDao.setCompletado(id, completado)
+    }
+    suspend fun obtenerFeriados(): List<FeriadoDto> {
+        return try {
+            val response = ExternalRetrofitClient.apiService.obtenerFeriados(2026)
+            if (response.isSuccessful) response.body() ?: emptyList() else emptyList()
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 }

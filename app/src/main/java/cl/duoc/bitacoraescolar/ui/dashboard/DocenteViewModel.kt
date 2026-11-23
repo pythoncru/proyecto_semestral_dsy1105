@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import cl.duoc.bitacoraescolar.data.network.FeriadoDto
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 class DocenteViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = BitacoraRepository(application)
@@ -28,6 +31,14 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
 
     val recordatorios: StateFlow<List<RecordatorioEntity>> = repository.getRecordatorios()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _feriados = MutableStateFlow<List<FeriadoDto>>(emptyList())
+    val feriados: StateFlow<List<FeriadoDto>> = _feriados.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _feriados.value = repository.obtenerFeriados()
+        }
+    }
 
     fun getBitacorasByDocente(docenteId: Long): StateFlow<List<BitacoraEntity>> {
         return repository.getBitacorasByDocente(docenteId)

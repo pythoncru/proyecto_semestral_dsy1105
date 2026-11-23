@@ -69,8 +69,10 @@ import cl.duoc.bitacoraescolar.data.model.BitacoraEntity
 import cl.duoc.bitacoraescolar.data.model.EvidenciaEntity
 import cl.duoc.bitacoraescolar.data.model.RecordatorioEntity
 import cl.duoc.bitacoraescolar.data.model.RegistroEntity
+import cl.duoc.bitacoraescolar.data.network.FeriadoDto
 import androidx.activity.result.PickVisualMediaRequest
 import kotlinx.coroutines.launch
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,6 +95,7 @@ fun EstudianteDashboardScreen(
     }
     val misRegistros by registrosFlow.collectAsState()
     val recordatorios by viewModel.recordatorios.collectAsState()
+    val feriados by viewModel.feriados.collectAsState()
     val borradores = misRegistros.filter { it.estado.name == "BORRADOR" }
     val enviados = misRegistros.filter { it.estado.name != "BORRADOR" }
 
@@ -149,25 +152,30 @@ fun EstudianteDashboardScreen(
                 )
             } else {
                 ScrollableTabRow(selectedTabIndex = selectedTab) {
-                    Tab(modifier = Modifier.interactiveFeedback(), 
+                    Tab(modifier = Modifier.interactiveFeedback(),
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
                         text = { Text("Bitácoras Activas (${filteredBitacoras.size})") }
                     )
-                    Tab(modifier = Modifier.interactiveFeedback(), 
+                    Tab(modifier = Modifier.interactiveFeedback(),
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         text = { Text("Mis Registros (${enviados.size})") }
                     )
-                    Tab(modifier = Modifier.interactiveFeedback(), 
+                    Tab(modifier = Modifier.interactiveFeedback(),
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 },
                         text = { Text("Recordatorios (${recordatorios.size})") }
                     )
-                    Tab(modifier = Modifier.interactiveFeedback(), 
+                    Tab(modifier = Modifier.interactiveFeedback(),
                         selected = selectedTab == 3,
                         onClick = { selectedTab = 3 },
                         text = { Text("Borradores (${borradores.size})") }
+                    )
+                    Tab(modifier = Modifier.interactiveFeedback(),
+                        selected = selectedTab == 4,
+                        onClick = { selectedTab = 4 },
+                        text = { Text("Feriados (${feriados.size})") }
                     )
                 }
 
@@ -196,7 +204,9 @@ fun EstudianteDashboardScreen(
                             selectedBitacoraForResponder = bitacorasPublicadas.firstOrNull { it.id == borrador.bitacoraId }
                         }
                     )
+                    4 -> EstudianteFeriadosList(feriados = feriados)
                 }
+
             }
         }
     }
@@ -286,7 +296,7 @@ fun EstudianteResponderBitacoraView(
             title = { Text("Eliminar evidencia") },
             text = { Text("¿Quieres eliminar esta imagen de la bitácora?") },
             confirmButton = {
-                TextButton(modifier = Modifier.interactiveFeedback(), 
+                TextButton(modifier = Modifier.interactiveFeedback(),
                     enabled = eliminandoId == null,
                     onClick = {
                         eliminandoId = seleccionada.id
@@ -607,6 +617,46 @@ fun EstudianteRecordatoriosList(
                             Text(text = rec.mensaje, style = MaterialTheme.typography.bodyMedium)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(text = "Tipo: ${rec.tipo}", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+@Composable
+fun EstudianteFeriadosList(
+    feriados: List<FeriadoDto>
+) {
+    if (feriados.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Cargando calendario de feriados o sin conexión...")
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(feriados) { feriado ->
+                AnimatedVisibility(visible = true, enter = fadeIn()) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = feriado.localName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Fecha: ${feriado.date}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Referencia: ${feriado.name}",
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
                 }

@@ -80,6 +80,7 @@ fun DocenteDashboardScreen(
     val cursos by viewModel.cursos.collectAsState()
     val asignaturas by viewModel.asignaturas.collectAsState()
     val recordatorios by viewModel.recordatorios.collectAsState()
+    val feriados by viewModel.feriados.collectAsState()
 
     RecordatorioPopup(usuarioId = docenteId, recordatorios = recordatorios)
 
@@ -145,6 +146,12 @@ fun DocenteDashboardScreen(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         text = { Text("Recordatorios (${recordatorios.size})") }
+
+                    )
+                    Tab(modifier = Modifier.interactiveFeedback(),
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        text = { Text("Feriados (${feriados.size})") }
                     )
                 }
 
@@ -162,6 +169,8 @@ fun DocenteDashboardScreen(
                             viewModel.marcarRecordatorioCompletado(id, comp)
                         }
                     )
+                    2 -> EstudianteFeriadosList(feriados = feriados)
+
                 }
             }
         }
