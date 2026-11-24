@@ -8,6 +8,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.material3.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import cl.duoc.bitacoraescolar.data.auth.UserSession
@@ -37,21 +48,56 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainAppNav(darkMode: Boolean, onToggleTheme: () -> Unit) {
     val currentUser by UserSession.currentUser.collectAsState()
+    val scope = rememberCoroutineScope()
+    var signingOut by remember { mutableStateOf(false) }
 
-    when (val user = currentUser) {
-        null -> {
-            LoginScreen(
+    // El cierre se realiza después de mostrar brevemente el indicador.
+    val logoutWithAnimation: () -> Unit = {
+        if (!signingOut) {
+            signingOut = true
+            scope.launch {
+                delay(650)
+                UserSession.logout()
+                signingOut = false
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        when (val user = currentUser) {
+            null -> LoginScreen(
                 darkMode = darkMode,
                 onToggleTheme = onToggleTheme,
-                onLoginSuccess = { _ ->
-                    // El estado se actualiza en el ViewModel/UserSession
-                }
+                onLoginSuccess = { _ -> }
             )
+            else -> when (user.rol) {
+                Rol.DOCENTE -> DocenteDashboardScreen(
+                    onLogout = logoutWithAnimation,
+                    darkMode = darkMode,
+                    onToggleTheme = onToggleTheme
+                )
+                Rol.ESTUDIANTE -> EstudianteDashboardScreen(
+                    onLogout = logoutWithAnimation,
+                    darkMode = darkMode,
+                    onToggleTheme = onToggleTheme
+                )
+            }
         }
-        else -> {
-            when (user.rol) {
-                Rol.DOCENTE -> DocenteDashboardScreen(onLogout = {}, darkMode = darkMode, onToggleTheme = onToggleTheme)
-                Rol.ESTUDIANTE -> EstudianteDashboardScreen(onLogout = {}, darkMode = darkMode, onToggleTheme = onToggleTheme)
+        if (signingOut) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(shape = MaterialTheme.shapes.large, tonalElevation = 8.dp) {
+                    Column(
+                        Modifier.padding(horizontal = 36.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(42.dp))
+                        Spacer(Modifier.height(16.dp))
+                        Text("Cerrando sesión…")
+                    }
+                }
             }
         }
     }

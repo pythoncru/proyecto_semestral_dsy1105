@@ -1,5 +1,6 @@
 package cl.duoc.bitacoraescolar.ui.bitacora
 
+import cl.duoc.bitacoraescolar.domain.validation.docente.BitacoraValidator
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cl.duoc.bitacoraescolar.data.model.BitacoraEntity
@@ -38,7 +39,7 @@ class CrearBitacoraViewModel(
     fun onTituloChanged(valor: String) {
         _uiState.update { it.copy(
             titulo = valor,
-            tituloError = if (valor.isBlank()) "El título es obligatorio" else null
+            tituloError = BitacoraValidator.titulo(valor)
         ) }
         validarFormulario()
     }
@@ -46,7 +47,7 @@ class CrearBitacoraViewModel(
     fun onPropositoChanged(valor: String) {
         _uiState.update { it.copy(
             proposito = valor,
-            propositoError = if (valor.isBlank()) "El propósito es obligatorio" else null
+            propositoError = BitacoraValidator.proposito(valor)
         ) }
         validarFormulario()
     }
@@ -54,7 +55,7 @@ class CrearBitacoraViewModel(
     fun onInstruccionesChanged(valor: String) {
         _uiState.update { it.copy(
             instrucciones = valor,
-            instruccionesError = if (valor.isBlank()) "Las instrucciones son obligatorias" else null
+            instruccionesError = BitacoraValidator.instrucciones(valor)
         ) }
         validarFormulario()
     }
@@ -62,17 +63,14 @@ class CrearBitacoraViewModel(
     fun onPreguntasChanged(valor: String) {
         _uiState.update { it.copy(
             preguntasOrientadoras = valor,
-            preguntasError = if (valor.isBlank()) "Debe ingresar al menos una pregunta" else null
+            preguntasError = BitacoraValidator.preguntas(valor)
         ) }
         validarFormulario()
     }
 
     private fun validarFormulario() {
         val s = _uiState.value
-        val esValido = s.titulo.isNotBlank() &&
-                s.proposito.isNotBlank() &&
-                s.instrucciones.isNotBlank() &&
-                s.preguntasOrientadoras.isNotBlank()
+        val esValido = BitacoraValidator.formularioValido(s.titulo, s.proposito, s.instrucciones, s.preguntasOrientadoras)
         _uiState.update { it.copy(esValido = esValido) }
     }
 

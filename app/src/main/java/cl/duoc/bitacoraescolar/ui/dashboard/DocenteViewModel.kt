@@ -1,5 +1,6 @@
 package cl.duoc.bitacoraescolar.ui.dashboard
 
+import cl.duoc.bitacoraescolar.domain.validation.docente.BitacoraValidator
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -60,18 +61,28 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
         mes: Int,
         anio: Int,
         cursoId: Long,
-        asignaturaId: Long,
+        asignaturaNombre: String,
         docenteId: Long,
-        fechaBitacora: Long,
         onComplete: (Boolean, String?) -> Unit
     ) {
-        if (titulo.isBlank() || proposito.isBlank() || instrucciones.isBlank()) {
+        if (asignaturaNombre.isBlank()) {
+            onComplete(false, "Ingresa la asignatura")
+            return
+        }
+        if (!BitacoraValidator.camposBasicosValidos(titulo, proposito, instrucciones)) {
             onComplete(false, "Todos los campos obligatorios deben ser completados")
             return
         }
 
         viewModelScope.launch {
             try {
+                val curso = repository.getCursoById(cursoId)
+                val nombreValido = curso?.let { BitacoraValidator.asignaturaCanonica(asignaturaNombre, it.nivel) }
+                if (nombreValido == null) {
+                    onComplete(false, "Asignatura no válida para el curso seleccionado")
+                    return@launch
+                }
+                val asignaturaId = repository.obtenerOCrearAsignatura(nombreValido)
                 val nuevaBitacora = BitacoraEntity(
                     titulo = titulo,
                     proposito = proposito,
@@ -82,8 +93,7 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
                     cursoId = cursoId,
                     asignaturaId = asignaturaId,
                     docenteId = docenteId,
-                    estado = EstadoBitacora.BORRADOR,
-                    fechaCreacion = fechaBitacora
+                    estado = EstadoBitacora.BORRADOR
                 )
                 repository.crearBitacora(nuevaBitacora)
                 onComplete(true, null)

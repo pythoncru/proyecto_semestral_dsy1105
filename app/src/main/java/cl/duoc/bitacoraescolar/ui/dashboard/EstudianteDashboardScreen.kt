@@ -1,23 +1,26 @@
 package cl.duoc.bitacoraescolar.ui.dashboard
 
 import android.net.Uri
-import android.graphics.Bitmap
+import androidx.core.content.FileProvider
+import java.io.File
+import android.content.Intent
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
-import java.io.File
-import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +36,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -65,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.bitacoraescolar.data.auth.UserSession
+import cl.duoc.bitacoraescolar.data.model.EstadoRegistro
 import cl.duoc.bitacoraescolar.data.model.BitacoraEntity
 import cl.duoc.bitacoraescolar.data.model.EvidenciaEntity
 import cl.duoc.bitacoraescolar.data.model.RecordatorioEntity
@@ -83,26 +86,26 @@ fun EstudianteDashboardScreen(
     viewModel: EstudianteViewModel = viewModel()
 ) {
     val currentUser by UserSession.currentUser.collectAsState()
-    val estudianteId = currentUser?.id ?: 3L
-    val cursoId = currentUser?.cursoId ?: 1L
+    val user = currentUser ?: return
+    val estudianteId = user.id
+    val cursoId = user.cursoId ?: 1L
 
     val bitacorasFlow = remember(viewModel, cursoId) {
         viewModel.getBitacorasPublicadasPorCurso(cursoId)
     }
-    val bitacorasPublicadas by bitacorasFlow.collectAsState()
     val registrosFlow = remember(viewModel, estudianteId) {
         viewModel.getRegistrosByEstudiante(estudianteId)
     }
+    val bitacorasPublicadas by bitacorasFlow.collectAsState()
     val misRegistros by registrosFlow.collectAsState()
     val recordatorios by viewModel.recordatorios.collectAsState()
     val feriados by viewModel.feriados.collectAsState()
-    val borradores = misRegistros.filter { it.estado.name == "BORRADOR" }
-    val enviados = misRegistros.filter { it.estado.name != "BORRADOR" }
 
     RecordatorioPopup(usuarioId = estudianteId, recordatorios = recordatorios)
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable(estudianteId) { mutableIntStateOf(0) }
     var selectedBitacoraForResponder by remember { mutableStateOf<BitacoraEntity?>(null) }
+    val dashboardScope = rememberCoroutineScope()
     var searchQuery by remember { mutableStateOf("") }
 
     val filteredBitacoras = bitacorasPublicadas.filter {
@@ -119,17 +122,16 @@ fun EstudianteDashboardScreen(
                 ),
                 navigationIcon = {
                     if (selectedBitacoraForResponder != null) {
-                        IconButton(modifier = Modifier.interactiveFeedback(), onClick = { selectedBitacoraForResponder = null }) {
+                        IconButton(onClick = { selectedBitacoraForResponder = null }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                         }
                     }
                 },
                 actions = {
-                    IconButton(modifier = Modifier.interactiveFeedback(), onClick = onToggleTheme) {
+                    IconButton(onClick = onToggleTheme) {
                         Text(if (darkMode) "☀" else "☾", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                     }
-                    IconButton(modifier = Modifier.interactiveFeedback(), onClick = {
-                        UserSession.logout()
+                    IconButton(onClick = {
                         onLogout()
                     }) {
                         Icon(Icons.Default.ExitToApp, contentDescription = "Cerrar Sesión")
@@ -152,29 +154,24 @@ fun EstudianteDashboardScreen(
                 )
             } else {
                 ScrollableTabRow(selectedTabIndex = selectedTab) {
-                    Tab(modifier = Modifier.interactiveFeedback(),
+                    Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
                         text = { Text("Bitácoras Activas (${filteredBitacoras.size})") }
                     )
-                    Tab(modifier = Modifier.interactiveFeedback(),
+                    Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text("Mis Registros (${enviados.size})") }
+                        text = { Text("Mis Registros (${misRegistros.size})") }
                     )
-                    Tab(modifier = Modifier.interactiveFeedback(),
+                    Tab(
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 },
                         text = { Text("Recordatorios (${recordatorios.size})") }
                     )
-                    Tab(modifier = Modifier.interactiveFeedback(),
+                    Tab(
                         selected = selectedTab == 3,
                         onClick = { selectedTab = 3 },
-                        text = { Text("Borradores (${borradores.size})") }
-                    )
-                    Tab(modifier = Modifier.interactiveFeedback(),
-                        selected = selectedTab == 4,
-                        onClick = { selectedTab = 4 },
                         text = { Text("Feriados (${feriados.size})") }
                     )
                 }
@@ -196,17 +193,14 @@ fun EstudianteDashboardScreen(
                             )
                         }
                     }
-                    1 -> EstudianteRegistrosList(registros = enviados, viewModel = viewModel)
-                    2 -> EstudianteRecordatoriosList(recordatorios = recordatorios)
-                    3 -> EstudianteBorradoresList(
-                        borradores = borradores,
-                        onEditar = { borrador ->
-                            selectedBitacoraForResponder = bitacorasPublicadas.firstOrNull { it.id == borrador.bitacoraId }
+                    1 -> EstudianteRegistrosList(registros = misRegistros, viewModel = viewModel, onRegistroClick = { registro ->
+                        dashboardScope.launch {
+                            selectedBitacoraForResponder = viewModel.getBitacoraById(registro.bitacoraId)
                         }
-                    )
-                    4 -> EstudianteFeriadosList(feriados = feriados)
+                    })
+                    2 -> EstudianteRecordatoriosList(recordatorios = recordatorios)
+                    3 -> EstudianteFeriadosList(feriados = feriados)
                 }
-
             }
         }
     }
@@ -223,24 +217,19 @@ fun EstudianteBitacorasList(
         }
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(bitacoras) { bitacora ->
-                AnimatedVisibility(
-                    visible = true,
-                    enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 })
+            items(bitacoras, key = { it.id }) { bitacora ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { onBitacoraClick(bitacora) },
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth().interactiveFeedback().clickable { onBitacoraClick(bitacora) },
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(text = bitacora.titulo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(text = "Propósito: ${bitacora.proposito}", style = MaterialTheme.typography.bodyMedium)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(text = "Mes: ${bitacora.mes}/${bitacora.anio}", style = MaterialTheme.typography.labelSmall)
-                                Text("Toca para responder →", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                            }
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(text = bitacora.titulo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(text = "Propósito: ${bitacora.proposito}", style = MaterialTheme.typography.bodyMedium)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(text = "Mes: ${bitacora.mes}/${bitacora.anio}", style = MaterialTheme.typography.labelSmall)
+                            Text("Toca para responder →", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -256,20 +245,26 @@ fun EstudianteResponderBitacoraView(
     viewModel: EstudianteViewModel,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var contenidoText by remember { mutableStateOf("") }
     var mensajeEstado by remember { mutableStateOf<String?>(null) }
     var existingRegistro by remember { mutableStateOf<RegistroEntity?>(null) }
-    var modoEdicion by remember(bitacora.id, estudianteId) { mutableStateOf(false) }
-    val yaEnviado = existingRegistro?.estado?.name?.let { it != "BORRADOR" } ?: false
-    val puedeEditar = !yaEnviado || modoEdicion
     var evidencias by remember { mutableStateOf<List<EvidenciaEntity>>(emptyList()) }
+
+    var cargado by remember { mutableStateOf(false) }
+    var editando by rememberSaveable(bitacora.id, estudianteId) { mutableStateOf(false) }
+    var enviado by remember { mutableStateOf(false) }
+    val puedeEditar = cargado && (!enviado || editando)
 
     LaunchedEffect(bitacora.id, estudianteId) {
         val reg = viewModel.getRegistroByBitacoraYEstudiante(bitacora.id, estudianteId)
         if (reg != null) {
             existingRegistro = reg
             contenidoText = reg.contenido
+            enviado = reg.estado != EstadoRegistro.BORRADOR
         }
+        cargado = true
     }
 
     LaunchedEffect(existingRegistro?.id) {
@@ -280,132 +275,77 @@ fun EstudianteResponderBitacoraView(
         }
     }
 
-    val context = LocalContext.current
-    var mostrarOpcionesFoto by remember { mutableStateOf(false) }
-    var adjuntando by remember { mutableStateOf(false) }
-    var eliminandoId by remember { mutableStateOf<Long?>(null) }
-    var imagenParaEliminar by remember { mutableStateOf<EvidenciaEntity?>(null) }
+    var preview by remember { mutableStateOf<EvidenciaEntity?>(null) }
+    var eliminar by remember { mutableStateOf<EvidenciaEntity?>(null) }
+    var guardando by remember { mutableStateOf(false) }
+    var errorLimite by rememberSaveable { mutableStateOf(false) }
 
-    if (imagenParaEliminar != null) {
-        val seleccionada = imagenParaEliminar!!
-        AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            onDismissRequest = { imagenParaEliminar = null },
-            title = { Text("Eliminar evidencia") },
-            text = { Text("¿Quieres eliminar esta imagen de la bitácora?") },
-            confirmButton = {
-                TextButton(modifier = Modifier.interactiveFeedback(),
-                    enabled = eliminandoId == null,
-                    onClick = {
-                        eliminandoId = seleccionada.id
-                        viewModel.eliminarImagenEvidencia(seleccionada.id) { ok, error ->
-                            eliminandoId = null
-                            imagenParaEliminar = null
-                            if (ok) {
-                                val ruta = Uri.parse(seleccionada.fileUri).path
-                                val dir = File(context.filesDir, "evidencias")
-                                if (ruta != null) {
-                                    val archivo = File(ruta)
-                                    if (archivo.parentFile?.canonicalPath == dir.canonicalPath) {
-                                        archivo.delete()
-                                    }
-                                }
-                                mensajeEstado = "Imagen eliminada."
-                            } else {
-                                mensajeEstado = error ?: "No se pudo eliminar la imagen."
-                            }
-                        }
-                    }
-                ) { Text("Eliminar") }
-            },
-            dismissButton = {
-                TextButton(modifier = Modifier.interactiveFeedback(), onClick = { imagenParaEliminar = null }) { Text("Cancelar") }
-            }
-        )
-    }
-
-    fun guardarImagenLocal(bitmap: Bitmap): Uri {
-        val dir = File(context.filesDir, "evidencias").apply { mkdirs() }
-        val archivo = File(dir, "foto_${System.currentTimeMillis()}_${java.util.UUID.randomUUID()}.jpg")
-        FileOutputStream(archivo).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        return Uri.fromFile(archivo)
-    }
-
-    fun adjuntarImagen(uri: Uri) {
-        if (!puedeEditar) { mensajeEstado = "Selecciona Editar bitácora para cambiar evidencias."; return }
-        if (adjuntando || evidencias.size >= 5) {
-            mensajeEstado = "Solo se permiten 5 imágenes por bitácora."
-            return
-        }
-        adjuntando = true
-        viewModel.guardarImagenEvidencia(
-            bitacora.id, estudianteId, contenidoText, uri.toString(),
-            permitirEdicion = yaEnviado && modoEdicion
-        ) { success, error ->
-            adjuntando = false
-            if (success) {
-                mensajeEstado = "Imagen adjuntada correctamente."
-                // La consulta de Room actualiza automáticamente las miniaturas.
-                viewModel.obtenerRegistroParaEvidencia(bitacora.id, estudianteId) { reg ->
-                    existingRegistro = reg
-                }
-            } else {
-                mensajeEstado = error ?: "No se pudo adjuntar la imagen."
-            }
-        }
-    }
-
+    // Photo Picker launcher (Recurso nativo 1)
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
-        if (uri != null) {
-            try {
-                // Copiar al almacenamiento interno evita perder permisos temporales del selector.
-                val dir = File(context.filesDir, "evidencias").apply { mkdirs() }
-                val archivo = File(dir, "foto_${System.currentTimeMillis()}_${java.util.UUID.randomUUID()}.jpg")
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    archivo.outputStream().use { output -> input.copyTo(output) }
-                } ?: throw IllegalStateException("No se pudo leer la imagen")
-                adjuntarImagen(Uri.fromFile(archivo))
-            } catch (e: Exception) {
-                mensajeEstado = "No se pudo importar la imagen: ${e.message}"
+        uri?.let {
+            val regId = existingRegistro?.id
+            if (regId != null) {
+                try { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
+                viewModel.agregarEvidencia(regId, it.toString(), "Evidencia_Galeria_${System.currentTimeMillis()}.jpg", "FOTO") { success, limite ->
+                    if (limite) errorLimite = true
+                    mensajeEstado = if (success) "Imagen adjuntada correctamente desde la galería." else "No se pudo adjuntar la imagen."
+                }
+            } else {
+                mensajeEstado = "Primero guarda un borrador antes de adjuntar evidencias."
             }
         }
     }
+
+    // Cámara nativa: conserva la URI y el registro mientras la cámara está abierta.
+    var fotoPendiente by rememberSaveable { mutableStateOf<String?>(null) }
+    var archivoPendiente by rememberSaveable { mutableStateOf<String?>(null) }
+    var registroPendiente by rememberSaveable { mutableStateOf<Long?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicturePreview()
-    ) { bitmap: Bitmap? ->
-        if (bitmap != null) {
-            try { adjuntarImagen(guardarImagenLocal(bitmap)) }
-            catch (e: Exception) { mensajeEstado = "Error al guardar foto: ${e.message}" }
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = fotoPendiente
+        val path = archivoPendiente
+        val regId = registroPendiente
+        fotoPendiente = null
+        archivoPendiente = null
+        registroPendiente = null
+        if (success && uri != null && path != null && regId != null && File(path).length() > 0) {
+            viewModel.agregarEvidencia(regId, uri, File(path).name, "FOTO") { ok, limite ->
+                if (limite) errorLimite = true
+                if (!ok) File(path).delete()
+                mensajeEstado = if (ok) "Foto adjuntada correctamente." else "No se pudo adjuntar la foto."
+            }
+        } else {
+            path?.let { File(it).delete() }
+            mensajeEstado = if (success) "No se pudo guardar la foto." else "Captura cancelada."
         }
     }
 
-    if (mostrarOpcionesFoto) {
+    if (errorLimite) {
         AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            onDismissRequest = { mostrarOpcionesFoto = false },
-            title = { Text("Adjuntar evidencia") },
-            text = {
-                Column {
-                    TextButton(modifier = Modifier.interactiveFeedback(), onClick = {
-                        mostrarOpcionesFoto = false
-                        photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }) { Text("Elegir desde la galería") }
-                    TextButton(modifier = Modifier.interactiveFeedback(), onClick = {
-                        mostrarOpcionesFoto = false
-                        cameraLauncher.launch(null)
-                    }) { Text("Tomar una foto") }
-                }
-            },
-            confirmButton = { TextButton(modifier = Modifier.interactiveFeedback(), onClick = { mostrarOpcionesFoto = false }) { Text("Cancelar") } }
+            onDismissRequest = { errorLimite = false },
+            title = { Text("Límite de evidencias") },
+            text = { Text("Has alcanzado el máximo de 5 imágenes. Debes eliminar una imagen antes de agregar otra.") },
+            confirmButton = { TextButton(onClick = { errorLimite = false }) { Text("Aceptar") } }
         )
     }
 
+    preview?.let { ev ->
+        AlertDialog(onDismissRequest = { preview = null }, title = { Text("Vista previa") },
+            text = { EvidenciaFoto(ev.fileUri, Modifier.fillMaxWidth().height(320.dp), ContentScale.Fit) },
+            confirmButton = { TextButton(onClick = { preview = null }) { Text("Cerrar") } })
+    }
+    eliminar?.let { ev ->
+        AlertDialog(onDismissRequest = { eliminar = null }, title = { Text("Eliminar evidencia") },
+            text = { Text("¿Quitar esta foto del registro?") },
+            confirmButton = { TextButton(onClick = {
+                eliminar = null
+                viewModel.eliminarEvidencia(ev) { ok -> mensajeEstado = if (ok) "Evidencia eliminada." else "No se pudo eliminar la evidencia." }
+            }) { Text("Eliminar") } },
+            dismissButton = { TextButton(onClick = { eliminar = null }) { Text("Cancelar") } })
+    }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -426,47 +366,82 @@ fun EstudianteResponderBitacoraView(
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = contenidoText,
-                onValueChange = { contenidoText = it },
-                readOnly = !puedeEditar,
+                onValueChange = { if (puedeEditar && !guardando) contenidoText = it },
+                readOnly = !puedeEditar || guardando,
                 label = { Text("Tu Respuesta / Registro de Aprendizaje *") },
                 modifier = Modifier.fillMaxWidth().height(160.dp)
             )
         }
 
-        // Miniaturas inmediatamente debajo del campo de respuesta.
+        // Native resources section (Photo Picker / Evidencias)
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Evidencias adjuntas (${evidencias.size}/5)", fontWeight = FontWeight.Bold)
-                    if (evidencias.isEmpty()) Text("Todavía no has adjuntado fotografías.")
-                    evidencias.forEach { ev ->
-                        val imagen = remember(ev.fileUri) {
-                            try {
-                                val ruta = Uri.parse(ev.fileUri).path
-                                ruta?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
-                            } catch (_: Exception) { null }
-                        }
-                        if (imagen != null) {
-                            Image(
-                                bitmap = imagen,
-                                contentDescription = "Evidencia ${ev.nombreArchivo}",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxWidth().height(180.dp)
-                            )
-                        } else Text("No se pudo mostrar ${ev.nombreArchivo}")
-                        TextButton(
-                            onClick = { imagenParaEliminar = ev },
-                            enabled = puedeEditar && eliminandoId == null && !adjuntando,
-                            modifier = Modifier.align(Alignment.End).interactiveFeedback()) {
-                            Text("Eliminar imagen")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(text = "Evidencias Adjuntas (${evidencias.size}/5)", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (evidencias.isEmpty()) {
+                        Text("No hay evidencias adjuntas. Usa el botón inferior para agregar fotos desde tu galería.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        evidencias.forEach { ev ->
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                EvidenciaFoto(ev.fileUri, Modifier.size(72.dp).clickable { preview = ev }, ContentScale.Crop)
+                                Spacer(modifier = Modifier.padding(4.dp))
+                                Text(text = ev.nombreArchivo, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).clickable { preview = ev })
+                                TextButton(enabled = puedeEditar && !guardando, onClick = { eliminar = ev }) { Text("Eliminar") }
+                            }
                         }
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { mostrarOpcionesFoto = true },
-                        enabled = puedeEditar && evidencias.size < 5 && !adjuntando,
-                        modifier = Modifier.fillMaxWidth().interactiveFeedback()) {
+                        enabled = puedeEditar && !guardando,
+                        onClick = {
+                            if (evidencias.size >= 5) {
+                                errorLimite = true
+                            } else {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Icon(Icons.Default.Add, contentDescription = null)
-                        Text(if (evidencias.size >= 5) "Máximo de 5 imágenes" else "Adjuntar evidencia")
+                        Spacer(modifier = Modifier.padding(4.dp))
+                        Text("Adjuntar Evidencia (Photo Picker nativo)")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val regId = existingRegistro?.id
+                            if (evidencias.size >= 5) {
+                                errorLimite = true
+                            } else if (regId == null) {
+                                mensajeEstado = "Primero guarda un borrador antes de tomar una foto."
+                            } else {
+                                try {
+                                    val dir = File(context.filesDir, "evidencias_camara")
+                                    dir.mkdirs()
+                                    val file = File.createTempFile("Evidencia_Camara_", ".jpg", dir)
+                                    archivoPendiente = file.absolutePath
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.evidencias", file)
+                                    fotoPendiente = uri.toString()
+                                    registroPendiente = regId
+                                    cameraLauncher.launch(uri)
+                                } catch (_: Exception) {
+                                    archivoPendiente?.let { File(it).delete() }
+                                    archivoPendiente = null
+                                    fotoPendiente = null
+                                    registroPendiente = null
+                                    mensajeEstado = "No se pudo abrir la cámara."
+                                }
+                            }
+                        },
+                        enabled = puedeEditar && !guardando && fotoPendiente == null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Tomar foto/evidencia")
                     }
                 }
             }
@@ -490,38 +465,51 @@ fun EstudianteResponderBitacoraView(
         }
 
         item {
-            if (yaEnviado && !modoEdicion) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Este registro ya fue enviado. Solo puedes modificarlo mediante Editar bitácora.")
-                    OutlinedButton(onClick = { modoEdicion = true }, modifier = Modifier.fillMaxWidth().interactiveFeedback()) {
-                        Text("Editar bitácora")
-                    }
+            if (cargado && !puedeEditar) {
+                Button(onClick = { editando = true; mensajeEstado = null }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Editar bitácora")
                 }
-            } else {
+            } else if (puedeEditar) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (!yaEnviado) {
-                        Button(onClick = {
-                            viewModel.guardarRegistro(bitacora.id, estudianteId, contenidoText, esEnvio = false) { ok, err ->
-                                mensajeEstado = if (ok) "Borrador guardado." else err
-                                if (ok) viewModel.obtenerRegistroParaEvidencia(bitacora.id, estudianteId) { existingRegistro = it }
+                    Button(
+                        enabled = puedeEditar && !guardando,
+                        onClick = {
+                            guardando = true
+                            viewModel.guardarRegistro(bitacora.id, estudianteId, contenidoText, esEnvio = false) { success, err ->
+                                guardando = false
+                                if (success) {
+                                    scope.launch { existingRegistro = viewModel.getRegistroByBitacoraYEstudiante(bitacora.id, estudianteId) }
+                                    enviado = false
+                                    mensajeEstado = "Borrador guardado exitosamente."
+                                } else {
+                                    mensajeEstado = err
+                                }
                             }
-                        }, modifier = Modifier.weight(1f).interactiveFeedback()) { Text("Guardar borrador") }
-                    } else {
-                        OutlinedButton(onClick = { modoEdicion = false }, modifier = Modifier.weight(1f).interactiveFeedback()) {
-                            Text("Cancelar edición")
-                        }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Guardar Borrador")
                     }
-                    Button(onClick = {
-                        viewModel.guardarRegistro(bitacora.id, estudianteId, contenidoText,
-                            esEnvio = true, permitirEdicion = yaEnviado && modoEdicion) { ok, err ->
-                            mensajeEstado = if (ok) "Registro guardado correctamente." else err
-                            if (ok) {
-                                modoEdicion = false
-                                viewModel.obtenerRegistroParaEvidencia(bitacora.id, estudianteId) { existingRegistro = it }
+
+                    Button(
+                        enabled = puedeEditar && !guardando,
+                        onClick = {
+                            guardando = true
+                            viewModel.guardarRegistro(bitacora.id, estudianteId, contenidoText, esEnvio = true) { success, err ->
+                                guardando = false
+                                if (success) {
+                                    scope.launch { existingRegistro = viewModel.getRegistroByBitacoraYEstudiante(bitacora.id, estudianteId) }
+                                    enviado = true
+                                    editando = false
+                                    mensajeEstado = "¡Registro enviado correctamente al docente!"
+                                } else {
+                                    mensajeEstado = err
+                                }
                             }
-                        }
-                    }, modifier = Modifier.weight(1f).interactiveFeedback()) {
-                        Text(if (yaEnviado) "Guardar cambios" else "Enviar al docente")
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Enviar al Docente")
                     }
                 }
             }
@@ -532,65 +520,32 @@ fun EstudianteResponderBitacoraView(
 @Composable
 fun EstudianteRegistrosList(
     registros: List<RegistroEntity>,
-    viewModel: EstudianteViewModel
+    viewModel: EstudianteViewModel,
+    onRegistroClick: (RegistroEntity) -> Unit
 ) {
     if (registros.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Aún no tienes registros enviados. Revisa Borradores para ver los pendientes.")
+            Text("Aún no tienes registros guardados o enviados.")
         }
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(registros, key = { it.id }) { registro ->
-                var titulo by remember(registro.bitacoraId) { mutableStateOf("Bitácora #${registro.bitacoraId}") }
-                var docente by remember(registro.bitacoraId) { mutableStateOf("Cargando docente...") }
-                var expandido by remember(registro.id) { mutableStateOf(false) }
+                var asignatura by remember(registro.bitacoraId) { mutableStateOf("Cargando asignatura…") }
                 LaunchedEffect(registro.bitacoraId) {
-                    val datos = viewModel.obtenerDatosBitacora(registro.bitacoraId)
-                    titulo = datos.first
-                    docente = datos.second
+                    asignatura = viewModel.getNombreAsignatura(registro.bitacoraId)
                 }
-                Card(modifier = Modifier.fillMaxWidth().interactiveFeedback().clickable { expandido = !expandido }) {
+                Card(modifier = Modifier.fillMaxWidth().clickable { onRegistroClick(registro) }) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text(titulo, style = MaterialTheme.typography.titleMedium)
-                        Text("Docente: $docente", style = MaterialTheme.typography.bodySmall)
-                        Text("Fecha: " + java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale("es", "CL")).format(java.util.Date(registro.fechaCreacion)), style = MaterialTheme.typography.labelSmall)
-                        Text("Estado: ${registro.estado}", style = MaterialTheme.typography.labelSmall)
+                        Text(text = "Asignatura: $asignatura", style = MaterialTheme.typography.labelMedium)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(text = registro.contenido, style = MaterialTheme.typography.bodyMedium)
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(if (expandido) "Ocultar registro ▲" else "Ver registro ▼", color = MaterialTheme.colorScheme.primary)
-                        if (expandido) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(registro.contenido)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(text = "Estado: ${registro.estado}", style = MaterialTheme.typography.labelSmall)
                             if (!registro.retroalimentacion.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text("Retroalimentación del docente: ${registro.retroalimentacion}")
+                                Text(text = "Con Retroalimentación ✓", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun EstudianteBorradoresList(
-    borradores: List<RegistroEntity>,
-    onEditar: (RegistroEntity) -> Unit
-) {
-    if (borradores.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("No tienes borradores guardados.")
-        }
-    } else {
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(borradores, key = { it.id }) { borrador ->
-                Card(modifier = Modifier.fillMaxWidth().interactiveFeedback().clickable { onEditar(borrador) }) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Borrador de bitácora #${borrador.bitacoraId}", style = MaterialTheme.typography.titleMedium)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(borrador.contenido, style = MaterialTheme.typography.bodyMedium)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("Toca para continuar editando →", color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -624,6 +579,7 @@ fun EstudianteRecordatoriosList(
         }
     }
 }
+
 @Composable
 fun EstudianteFeriadosList(
     feriados: List<FeriadoDto>
@@ -663,4 +619,26 @@ fun EstudianteFeriadosList(
             }
         }
     }
+}
+
+@Composable
+private fun EvidenciaFoto(uri: String, modifier: Modifier, scale: ContentScale) {
+    val context = LocalContext.current
+    var bitmap by remember(uri) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(uri) {
+        bitmap = withContext(Dispatchers.IO) {
+            try {
+                val parsed = Uri.parse(uri)
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1200) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                context.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, options) }
+            } catch (_: Exception) { null }
+        }
+    }
+    val photo = bitmap
+    if (photo != null) Image(photo.asImageBitmap(), contentDescription = "Foto de evidencia", modifier = modifier, contentScale = scale)
+    else Box(modifier = modifier, contentAlignment = Alignment.Center) { Text("Sin vista previa", style = MaterialTheme.typography.labelSmall) }
 }

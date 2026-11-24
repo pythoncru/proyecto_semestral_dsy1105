@@ -1,7 +1,9 @@
 package cl.duoc.bitacoraescolar.ui.dashboard
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +12,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,13 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.platform.LocalContext
-import java.util.Calendar
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import android.app.DatePickerDialog
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.bitacoraescolar.data.auth.UserSession
+import cl.duoc.bitacoraescolar.domain.validation.docente.BitacoraValidator
 import cl.duoc.bitacoraescolar.data.model.AsignaturaEntity
 import cl.duoc.bitacoraescolar.data.model.BitacoraEntity
 import cl.duoc.bitacoraescolar.data.model.CursoEntity
@@ -98,17 +100,16 @@ fun DocenteDashboardScreen(
                 ),
                 navigationIcon = {
                     if (selectedBitacoraForDetail != null) {
-                        IconButton(modifier = Modifier.interactiveFeedback(), onClick = { selectedBitacoraForDetail = null }) {
+                        IconButton(onClick = { selectedBitacoraForDetail = null }) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
                         }
                     }
                 },
                 actions = {
-                    IconButton(modifier = Modifier.interactiveFeedback(), onClick = onToggleTheme) {
+                    IconButton(onClick = onToggleTheme) {
                         Text(if (darkMode) "☀" else "☾", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                     }
-                    IconButton(modifier = Modifier.interactiveFeedback(), onClick = {
-                        UserSession.logout()
+                    IconButton(onClick = {
                         onLogout()
                     }) {
                         Icon(Icons.Default.ExitToApp, contentDescription = "Cerrar Sesión")
@@ -118,7 +119,7 @@ fun DocenteDashboardScreen(
         },
         floatingActionButton = {
             if (selectedBitacoraForDetail == null && selectedTab == 0) {
-                FloatingActionButton(modifier = Modifier.interactiveFeedback(), onClick = { showCreateDialog = true }) {
+                FloatingActionButton(onClick = { showCreateDialog = true }) {
                     Icon(Icons.Default.Add, contentDescription = "Crear Bitácora")
                 }
             }
@@ -137,12 +138,12 @@ fun DocenteDashboardScreen(
                 )
             } else {
                 ScrollableTabRow(selectedTabIndex = selectedTab) {
-                    Tab(modifier = Modifier.interactiveFeedback(), 
+                    Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
                         text = { Text("Mis Bitácoras (${bitacoras.size})") }
                     )
-                    Tab(modifier = Modifier.interactiveFeedback(), 
+                    Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         text = { Text("Recordatorios (${recordatorios.size})") }
@@ -221,22 +222,22 @@ fun DocenteBitacorasList(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(modifier = Modifier.interactiveFeedback(), 
+            FilterChip(
                 selected = estadoFiltro == null,
                 onClick = { estadoFiltro = null },
                 label = { Text("Todas") }
             )
-            FilterChip(modifier = Modifier.interactiveFeedback(), 
+            FilterChip(
                 selected = estadoFiltro == EstadoBitacora.BORRADOR,
                 onClick = { estadoFiltro = EstadoBitacora.BORRADOR },
                 label = { Text("Borrador") }
             )
-            FilterChip(modifier = Modifier.interactiveFeedback(), 
+            FilterChip(
                 selected = estadoFiltro == EstadoBitacora.PUBLICADA,
                 onClick = { estadoFiltro = EstadoBitacora.PUBLICADA },
                 label = { Text("Publicada") }
             )
-            FilterChip(modifier = Modifier.interactiveFeedback(), 
+            FilterChip(
                 selected = estadoFiltro == EstadoBitacora.CERRADA,
                 onClick = { estadoFiltro = EstadoBitacora.CERRADA },
                 label = { Text("Cerrada") }
@@ -258,7 +259,7 @@ fun DocenteBitacorasList(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .interactiveFeedback().clickable { onBitacoraClick(bitacora) },
+                            .clickable { onBitacoraClick(bitacora) },
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -292,13 +293,13 @@ fun DocenteBitacorasList(
                                 horizontalArrangement = Arrangement.End
                             ) {
                                 if (bitacora.estado == EstadoBitacora.BORRADOR) {
-                                    TextButton(modifier = Modifier.interactiveFeedback(), onClick = { onCambiarEstado(bitacora, EstadoBitacora.PUBLICADA) }) {
+                                    TextButton(onClick = { onCambiarEstado(bitacora, EstadoBitacora.PUBLICADA) }) {
                                         Icon(Icons.Default.Send, contentDescription = null)
                                         Spacer(modifier = Modifier.padding(2.dp))
                                         Text("Publicar")
                                     }
                                 } else if (bitacora.estado == EstadoBitacora.PUBLICADA) {
-                                    TextButton(modifier = Modifier.interactiveFeedback(), onClick = { onCambiarEstado(bitacora, EstadoBitacora.CERRADA) }) {
+                                    TextButton(onClick = { onCambiarEstado(bitacora, EstadoBitacora.CERRADA) }) {
                                         Icon(Icons.Default.CheckCircle, contentDescription = null)
                                         Spacer(modifier = Modifier.padding(2.dp))
                                         Text("Cerrar")
@@ -322,12 +323,14 @@ fun DocenteBitacoraDetailView(
     val registros by viewModel.getRegistrosByBitacora(bitacora.id).collectAsState(initial = emptyList())
     var selectedRegistroForReview by remember { mutableStateOf<RegistroEntity?>(null) }
     var retroText by remember { mutableStateOf("") }
+    val asignaturas by viewModel.asignaturas.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(text = bitacora.titulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
+                Text(text = "Asignatura: ${asignaturas.find { it.id == bitacora.asignaturaId }?.nombre.orEmpty()}", style = MaterialTheme.typography.bodyMedium)
                 Text(text = "Propósito: ${bitacora.proposito}", style = MaterialTheme.typography.bodyMedium)
                 Text(text = "Instrucciones: ${bitacora.instrucciones}", style = MaterialTheme.typography.bodySmall)
                 Text(text = "Preguntas: ${bitacora.preguntasOrientadoras}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
@@ -345,7 +348,7 @@ fun DocenteBitacoraDetailView(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(registros) { registro ->
                     Card(
-                        modifier = Modifier.fillMaxWidth().interactiveFeedback().clickable {
+                        modifier = Modifier.fillMaxWidth().clickable {
                             selectedRegistroForReview = registro
                             retroText = registro.retroalimentacion ?: ""
                         }
@@ -366,9 +369,6 @@ fun DocenteBitacoraDetailView(
 
     if (selectedRegistroForReview != null) {
         AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
             onDismissRequest = { selectedRegistroForReview = null },
             title = { Text("Revisar y Retroalimentar") },
             text = {
@@ -385,7 +385,7 @@ fun DocenteBitacoraDetailView(
                 }
             },
             confirmButton = {
-                Button(modifier = Modifier.interactiveFeedback(), onClick = {
+                Button(onClick = {
                     viewModel.retroalimentarRegistro(selectedRegistroForReview!!.id, retroText)
                     selectedRegistroForReview = null
                 }) {
@@ -393,7 +393,7 @@ fun DocenteBitacoraDetailView(
                 }
             },
             dismissButton = {
-                TextButton(modifier = Modifier.interactiveFeedback(), onClick = { selectedRegistroForReview = null }) {
+                TextButton(onClick = { selectedRegistroForReview = null }) {
                     Text("Cancelar")
                 }
             }
@@ -414,74 +414,72 @@ fun CrearBitacoraDialog(
     var proposito by remember { mutableStateOf("") }
     var instrucciones by remember { mutableStateOf("") }
     var preguntas by remember { mutableStateOf("") }
-    var cursoSelectedId by remember { mutableLongStateOf(cursos.firstOrNull()?.id ?: 1L) }
-    var asignaturaSelectedId by remember { mutableLongStateOf(asignaturas.firstOrNull()?.id ?: 1L) }
+    var cursoSelectedId by remember { mutableLongStateOf(0L) }
+    var cursosExpanded by remember { mutableStateOf(false) }
+    val cursosOrdenados = cursos.sortedWith(compareBy<CursoEntity> {
+        if (it.nivel.contains("Medio")) 1 else 0
+    }.thenBy { it.nivel.substringBefore("°").toIntOrNull() ?: 0 }.thenBy { it.nombre })
+    var asignaturaNombre by remember { mutableStateOf("") }
+    val nivelSeleccionado = cursos.find { it.id == cursoSelectedId }?.nivel.orEmpty()
+    val asignaturaError = BitacoraValidator.asignatura(asignaturaNombre, nivelSeleccionado)
+    var guardando by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-    var fechaSeleccionada by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val formatoFecha = remember { SimpleDateFormat("dd/MM/yyyy", Locale("es", "CL")) }
 
     AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
         onDismissRequest = onDismiss,
         title = { Text("Crear Nueva Bitácora") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = titulo, onValueChange = { titulo = it }, label = { Text("Título *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = proposito, onValueChange = { proposito = it }, label = { Text("Propósito *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = instrucciones, onValueChange = { instrucciones = it }, label = { Text("Instrucciones *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = preguntas, onValueChange = { preguntas = it }, label = { Text("Preguntas Orientadoras") }, modifier = Modifier.fillMaxWidth())
 
+                Text("Curso *", style = MaterialTheme.typography.titleSmall)
                 OutlinedButton(
-                    onClick = {
-                        val calendar = Calendar.getInstance().apply { timeInMillis = fechaSeleccionada }
-                        DatePickerDialog(
-                            context,
-                            { _, year, month, day ->
-                                val selected = Calendar.getInstance().apply {
-                                    set(Calendar.YEAR, year)
-                                    set(Calendar.MONTH, month)
-                                    set(Calendar.DAY_OF_MONTH, day)
-                                    set(Calendar.HOUR_OF_DAY, 12)
-                                    set(Calendar.MINUTE, 0)
-                                    set(Calendar.SECOND, 0)
-                                    set(Calendar.MILLISECOND, 0)
-                                }
-                                fechaSeleccionada = selected.timeInMillis
-                            },
-                            calendar.get(Calendar.YEAR),
-                            calendar.get(Calendar.MONTH),
-                            calendar.get(Calendar.DAY_OF_MONTH)
-                        ).show()
-                    },
-                    modifier = Modifier.fillMaxWidth().interactiveFeedback()) {
-                    Text("Fecha de la bitácora: ${formatoFecha.format(Date(fechaSeleccionada))}")
+                    onClick = { cursosExpanded = true },
+                    enabled = cursosOrdenados.isNotEmpty() && !guardando,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                ) {
+                    Text(cursos.find { it.id == cursoSelectedId }?.nombre ?: "Seleccionar curso", style = MaterialTheme.typography.bodyLarge)
                 }
+                OutlinedTextField(
+                    value = asignaturaNombre,
+                    onValueChange = { asignaturaNombre = it; errorMessage = null },
+                    enabled = nivelSeleccionado.isNotBlank() && !guardando,
+                    isError = asignaturaNombre.isNotBlank() && asignaturaError != null,
+                    supportingText = {
+                        Text(if (asignaturaNombre.isNotBlank() && asignaturaError != null) asignaturaError else "Escribe una asignatura del curso seleccionado")
+                    },
+                    label = { Text("Asignatura *") },
+                    placeholder = { Text("Ej. Matemáticas") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-                Text("Curso: ${cursos.find { it.id == cursoSelectedId }?.nombre ?: ""}", style = MaterialTheme.typography.bodySmall)
-                Text("Asignatura: ${asignaturas.find { it.id == asignaturaSelectedId }?.nombre ?: ""}", style = MaterialTheme.typography.bodySmall)
-
+                if (nivelSeleccionado.isNotBlank()) {
+                    Text("Asignaturas permitidas: " + BitacoraValidator.asignaturasPermitidas(nivelSeleccionado).joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                }
                 errorMessage?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
         confirmButton = {
-            Button(modifier = Modifier.interactiveFeedback(), onClick = {
+            Button(enabled = !guardando && cursos.any { it.id == cursoSelectedId } && asignaturaError == null, onClick = {
+                guardando = true
                 viewModel.crearBitacora(
                     titulo = titulo,
                     proposito = proposito,
                     instrucciones = instrucciones,
                     preguntasOrientadoras = preguntas,
-                    mes = Calendar.getInstance().apply { timeInMillis = fechaSeleccionada }.get(Calendar.MONTH) + 1,
-                    anio = Calendar.getInstance().apply { timeInMillis = fechaSeleccionada }.get(Calendar.YEAR),
-                    fechaBitacora = fechaSeleccionada,
+                    mes = 10,
+                    anio = 2026,
                     cursoId = cursoSelectedId,
-                    asignaturaId = asignaturaSelectedId,
+                    asignaturaNombre = asignaturaNombre,
                     docenteId = docenteId,
                     onComplete = { success, error ->
+                        guardando = false
                         if (success) {
                             onDismiss()
                         } else {
@@ -494,11 +492,43 @@ fun CrearBitacoraDialog(
             }
         },
         dismissButton = {
-            TextButton(modifier = Modifier.interactiveFeedback(), onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text("Cancelar")
             }
         }
     )
+    if (cursosExpanded) {
+        Dialog(onDismissRequest = { cursosExpanded = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(
+                modifier = Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(0.85f),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text("Seleccionar curso", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Educación Básica", "Educación Media").forEachIndexed { index, nivel ->
+                            item { Text(nivel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 8.dp)) }
+                            items(cursosOrdenados.filter { it.nivel.contains("Medio") == (index == 1) }, key = { it.id }) { curso ->
+                                OutlinedButton(
+                                    onClick = { cursoSelectedId = curso.id; cursosExpanded = false },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                ) {
+                                    Text(curso.nombre, style = MaterialTheme.typography.bodyLarge)
+                                    if (cursoSelectedId == curso.id) {
+                                        Spacer(Modifier.weight(1f))
+                                        Icon(Icons.Default.CheckCircle, contentDescription = "Seleccionado")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    TextButton(onClick = { cursosExpanded = false }, modifier = Modifier.align(Alignment.End)) { Text("Cancelar") }
+                }
+            }
+        }
+    }
+
 }
 
 @Composable
@@ -521,7 +551,7 @@ fun DocenteRecordatoriosList(
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(text = "Tipo: ${rec.tipo}", style = MaterialTheme.typography.labelSmall)
-                            TextButton(modifier = Modifier.interactiveFeedback(), onClick = { onToggleCompletado(rec.id, !rec.completado) }) {
+                            TextButton(onClick = { onToggleCompletado(rec.id, !rec.completado) }) {
                                 Text(if (rec.completado) "Marcar pendiente" else "Marcar completado")
                             }
                         }
