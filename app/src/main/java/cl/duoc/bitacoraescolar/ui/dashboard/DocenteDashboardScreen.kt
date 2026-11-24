@@ -1,7 +1,6 @@
 package cl.duoc.bitacoraescolar.ui.dashboard
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,13 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.platform.LocalContext
-import java.util.Calendar
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import android.app.DatePickerDialog
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -97,17 +89,16 @@ fun DocenteDashboardScreen(
                 ),
                 navigationIcon = {
                     if (selectedBitacoraForDetail != null) {
-                        IconButton(modifier = Modifier.interactiveFeedback(), onClick = { selectedBitacoraForDetail = null }) {
+                        IconButton(onClick = { selectedBitacoraForDetail = null }) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
                         }
                     }
                 },
                 actions = {
-                    IconButton(modifier = Modifier.interactiveFeedback(), onClick = onToggleTheme) {
+                    IconButton(onClick = onToggleTheme) {
                         Text(if (darkMode) "☀" else "☾", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                     }
-                    IconButton(modifier = Modifier.interactiveFeedback(), onClick = {
-                        UserSession.logout()
+                    IconButton(onClick = {
                         onLogout()
                     }) {
                         Icon(Icons.Default.ExitToApp, contentDescription = "Cerrar Sesión")
@@ -117,7 +108,7 @@ fun DocenteDashboardScreen(
         },
         floatingActionButton = {
             if (selectedBitacoraForDetail == null && selectedTab == 0) {
-                FloatingActionButton(modifier = Modifier.interactiveFeedback(), onClick = { showCreateDialog = true }) {
+                FloatingActionButton(onClick = { showCreateDialog = true }) {
                     Icon(Icons.Default.Add, contentDescription = "Crear Bitácora")
                 }
             }
@@ -136,12 +127,12 @@ fun DocenteDashboardScreen(
                 )
             } else {
                 ScrollableTabRow(selectedTabIndex = selectedTab) {
-                    Tab(modifier = Modifier.interactiveFeedback(), 
+                    Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
                         text = { Text("Mis Bitácoras (${bitacoras.size})") }
                     )
-                    Tab(modifier = Modifier.interactiveFeedback(), 
+                    Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         text = { Text("Recordatorios (${recordatorios.size})") }
@@ -212,22 +203,22 @@ fun DocenteBitacorasList(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(modifier = Modifier.interactiveFeedback(), 
+            FilterChip(
                 selected = estadoFiltro == null,
                 onClick = { estadoFiltro = null },
                 label = { Text("Todas") }
             )
-            FilterChip(modifier = Modifier.interactiveFeedback(), 
+            FilterChip(
                 selected = estadoFiltro == EstadoBitacora.BORRADOR,
                 onClick = { estadoFiltro = EstadoBitacora.BORRADOR },
                 label = { Text("Borrador") }
             )
-            FilterChip(modifier = Modifier.interactiveFeedback(), 
+            FilterChip(
                 selected = estadoFiltro == EstadoBitacora.PUBLICADA,
                 onClick = { estadoFiltro = EstadoBitacora.PUBLICADA },
                 label = { Text("Publicada") }
             )
-            FilterChip(modifier = Modifier.interactiveFeedback(), 
+            FilterChip(
                 selected = estadoFiltro == EstadoBitacora.CERRADA,
                 onClick = { estadoFiltro = EstadoBitacora.CERRADA },
                 label = { Text("Cerrada") }
@@ -249,7 +240,7 @@ fun DocenteBitacorasList(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .interactiveFeedback().clickable { onBitacoraClick(bitacora) },
+                            .clickable { onBitacoraClick(bitacora) },
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -283,13 +274,13 @@ fun DocenteBitacorasList(
                                 horizontalArrangement = Arrangement.End
                             ) {
                                 if (bitacora.estado == EstadoBitacora.BORRADOR) {
-                                    TextButton(modifier = Modifier.interactiveFeedback(), onClick = { onCambiarEstado(bitacora, EstadoBitacora.PUBLICADA) }) {
+                                    TextButton(onClick = { onCambiarEstado(bitacora, EstadoBitacora.PUBLICADA) }) {
                                         Icon(Icons.Default.Send, contentDescription = null)
                                         Spacer(modifier = Modifier.padding(2.dp))
                                         Text("Publicar")
                                     }
                                 } else if (bitacora.estado == EstadoBitacora.PUBLICADA) {
-                                    TextButton(modifier = Modifier.interactiveFeedback(), onClick = { onCambiarEstado(bitacora, EstadoBitacora.CERRADA) }) {
+                                    TextButton(onClick = { onCambiarEstado(bitacora, EstadoBitacora.CERRADA) }) {
                                         Icon(Icons.Default.CheckCircle, contentDescription = null)
                                         Spacer(modifier = Modifier.padding(2.dp))
                                         Text("Cerrar")
@@ -336,7 +327,7 @@ fun DocenteBitacoraDetailView(
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(registros) { registro ->
                     Card(
-                        modifier = Modifier.fillMaxWidth().interactiveFeedback().clickable {
+                        modifier = Modifier.fillMaxWidth().clickable {
                             selectedRegistroForReview = registro
                             retroText = registro.retroalimentacion ?: ""
                         }
@@ -357,9 +348,6 @@ fun DocenteBitacoraDetailView(
 
     if (selectedRegistroForReview != null) {
         AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
             onDismissRequest = { selectedRegistroForReview = null },
             title = { Text("Revisar y Retroalimentar") },
             text = {
@@ -376,7 +364,7 @@ fun DocenteBitacoraDetailView(
                 }
             },
             confirmButton = {
-                Button(modifier = Modifier.interactiveFeedback(), onClick = {
+                Button(onClick = {
                     viewModel.retroalimentarRegistro(selectedRegistroForReview!!.id, retroText)
                     selectedRegistroForReview = null
                 }) {
@@ -384,7 +372,7 @@ fun DocenteBitacoraDetailView(
                 }
             },
             dismissButton = {
-                TextButton(modifier = Modifier.interactiveFeedback(), onClick = { selectedRegistroForReview = null }) {
+                TextButton(onClick = { selectedRegistroForReview = null }) {
                     Text("Cancelar")
                 }
             }
@@ -408,14 +396,8 @@ fun CrearBitacoraDialog(
     var cursoSelectedId by remember { mutableLongStateOf(cursos.firstOrNull()?.id ?: 1L) }
     var asignaturaSelectedId by remember { mutableLongStateOf(asignaturas.firstOrNull()?.id ?: 1L) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
-    var fechaSeleccionada by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val formatoFecha = remember { SimpleDateFormat("dd/MM/yyyy", Locale("es", "CL")) }
 
     AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
         onDismissRequest = onDismiss,
         title = { Text("Crear Nueva Bitácora") },
         text = {
@@ -424,32 +406,6 @@ fun CrearBitacoraDialog(
                 OutlinedTextField(value = proposito, onValueChange = { proposito = it }, label = { Text("Propósito *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = instrucciones, onValueChange = { instrucciones = it }, label = { Text("Instrucciones *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = preguntas, onValueChange = { preguntas = it }, label = { Text("Preguntas Orientadoras") }, modifier = Modifier.fillMaxWidth())
-
-                OutlinedButton(
-                    onClick = {
-                        val calendar = Calendar.getInstance().apply { timeInMillis = fechaSeleccionada }
-                        DatePickerDialog(
-                            context,
-                            { _, year, month, day ->
-                                val selected = Calendar.getInstance().apply {
-                                    set(Calendar.YEAR, year)
-                                    set(Calendar.MONTH, month)
-                                    set(Calendar.DAY_OF_MONTH, day)
-                                    set(Calendar.HOUR_OF_DAY, 12)
-                                    set(Calendar.MINUTE, 0)
-                                    set(Calendar.SECOND, 0)
-                                    set(Calendar.MILLISECOND, 0)
-                                }
-                                fechaSeleccionada = selected.timeInMillis
-                            },
-                            calendar.get(Calendar.YEAR),
-                            calendar.get(Calendar.MONTH),
-                            calendar.get(Calendar.DAY_OF_MONTH)
-                        ).show()
-                    },
-                    modifier = Modifier.fillMaxWidth().interactiveFeedback()) {
-                    Text("Fecha de la bitácora: ${formatoFecha.format(Date(fechaSeleccionada))}")
-                }
 
                 Text("Curso: ${cursos.find { it.id == cursoSelectedId }?.nombre ?: ""}", style = MaterialTheme.typography.bodySmall)
                 Text("Asignatura: ${asignaturas.find { it.id == asignaturaSelectedId }?.nombre ?: ""}", style = MaterialTheme.typography.bodySmall)
@@ -460,15 +416,14 @@ fun CrearBitacoraDialog(
             }
         },
         confirmButton = {
-            Button(modifier = Modifier.interactiveFeedback(), onClick = {
+            Button(onClick = {
                 viewModel.crearBitacora(
                     titulo = titulo,
                     proposito = proposito,
                     instrucciones = instrucciones,
                     preguntasOrientadoras = preguntas,
-                    mes = Calendar.getInstance().apply { timeInMillis = fechaSeleccionada }.get(Calendar.MONTH) + 1,
-                    anio = Calendar.getInstance().apply { timeInMillis = fechaSeleccionada }.get(Calendar.YEAR),
-                    fechaBitacora = fechaSeleccionada,
+                    mes = 10,
+                    anio = 2026,
                     cursoId = cursoSelectedId,
                     asignaturaId = asignaturaSelectedId,
                     docenteId = docenteId,
@@ -485,7 +440,7 @@ fun CrearBitacoraDialog(
             }
         },
         dismissButton = {
-            TextButton(modifier = Modifier.interactiveFeedback(), onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text("Cancelar")
             }
         }
@@ -512,7 +467,7 @@ fun DocenteRecordatoriosList(
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(text = "Tipo: ${rec.tipo}", style = MaterialTheme.typography.labelSmall)
-                            TextButton(modifier = Modifier.interactiveFeedback(), onClick = { onToggleCompletado(rec.id, !rec.completado) }) {
+                            TextButton(onClick = { onToggleCompletado(rec.id, !rec.completado) }) {
                                 Text(if (rec.completado) "Marcar pendiente" else "Marcar completado")
                             }
                         }

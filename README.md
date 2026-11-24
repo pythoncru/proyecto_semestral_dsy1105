@@ -1,12 +1,8 @@
 # 📘 Bitácora Escolar
 
-Aplicación móvil académica desarrollada para la asignatura **DSY1105 – Desarrollo de Aplicaciones Móviles**, de Duoc UC. Su objetivo es facilitar el registro, seguimiento y revisión de las actividades de aprendizaje de los estudiantes mediante bitácoras digitales.
+Aplicación móvil académica desarrollada para la asignatura **DSY1105 – Desarrollo de Aplicaciones Móviles**, de Duoc UC. Permite registrar, administrar y revisar actividades de aprendizaje mediante bitácoras digitales.
 
-## 🎯 Objetivo del proyecto
-
-Bitácora Escolar propone una herramienta sencilla para que los docentes administren bitácoras mensuales y los estudiantes registren sus actividades, guarden borradores y consulten la retroalimentación recibida.
-
-El proyecto corresponde a un **Producto Mínimo Viable (MVP) académico** y utiliza información ficticia para sus pruebas.
+El proyecto es un Producto Mínimo Viable (MVP) que utiliza datos ficticios y almacenamiento local.
 
 ## 👥 Integrantes
 
@@ -14,88 +10,158 @@ El proyecto corresponde a un **Producto Mínimo Viable (MVP) académico** y util
 - Matías Navarrete
 - Diego Norambuena
 
-## 🛠️ Tecnologías utilizadas
-
-- **Lenguaje:** Kotlin
-- **Entorno de desarrollo:** Android Studio
-- **Interfaz:** Jetpack Compose
-- **Diseño visual:** Material Design 3
-- **Arquitectura:** MVVM
-- **Persistencia local:** Room / SQLite
-- **Gestión de estados:** ViewModel y StateFlow
-- **Control de versiones:** Git y GitHub
-
-## 📱 Módulos de la aplicación
+## 📱 Funcionalidades
 
 ### Docente
-- Acceso mediante cuenta de prueba.
-- Consulta y administración de bitácoras.
-- Seguimiento de registros de los estudiantes.
-- Revisión de aportes y entrega de retroalimentación.
+
+- Inicio y cierre de sesión.
+- Creación y consulta de bitácoras por curso y asignatura.
+- Administración del estado de las bitácoras.
+- Revisión de registros y entrega de retroalimentación.
+- Consulta y gestión de recordatorios.
 
 ### Estudiante
-- Acceso mediante cuenta de prueba.
-- Consulta de las bitácoras disponibles.
-- Creación y gestión de registros de aprendizaje.
-- Consulta del estado de los registros y de la retroalimentación.
 
-### Datos y persistencia
-- Organización de entidades, DAO y base de datos local.
-- Separación de responsabilidades mediante repositorios y ViewModels.
-- Uso de datos ficticios para las pruebas académicas.
+- Inicio y cierre de sesión.
+- Consulta de bitácoras publicadas para su curso.
+- Creación y almacenamiento de registros de aprendizaje.
+- Gestión de borradores, evidencias y consulta de retroalimentación.
+- Consulta de recordatorios.
 
-> **Nota:** Los módulos y las funciones descritas deben verificarse en la versión entregada. La disponibilidad de cada función depende de su implementación efectiva en el proyecto.
+### Funciones compartidas
+
+- Acceso diferenciado según el rol del usuario.
+- Tema claro y oscuro.
+- Persistencia local mediante Room.
+- Indicador circular de carga al iniciar y cerrar sesión.
+
+## 🆕 Últimas mejoras
+
+- **Animaciones de sesión:** indicador circular de carga con una espera de 650 ms al ingresar correctamente y al cerrar sesión, para ambos roles.
+- **Popup de recordatorios:** uso de `rememberSaveable` para conservar el estado del aviso durante la rotación de pantalla. Después de pulsar «Entendido», no debería reaparecer por un cambio de orientación. Puede mostrarse al ingresar nuevamente.
+- **Validaciones independientes:** separación de las reglas de autenticación, docentes y estudiantes en el paquete `domain/validation`. Los ViewModels utilizan estas reglas para gestionar el estado de los formularios.
+
+## 🛠️ Tecnologías y requisitos
+
+| Componente | Tecnología o versión |
+|---|---|
+| Entorno | Android Studio compatible con AGP 8.13.2 |
+| Lenguaje | Kotlin 2.0.21 |
+| Interfaz | Jetpack Compose / Material 3 |
+| Arquitectura | MVVM, repositorio y validadores |
+| Persistencia | Room 2.6.1 / SQLite |
+| Estado | ViewModel, StateFlow y corrutinas |
+| Gradle Wrapper | 8.13 |
+| Java | JDK 17 |
+| Android SDK | compileSdk y targetSdk 36 |
+| Android mínimo | API 26 (Android 8.0) |
+| Control de versiones | Git y GitHub |
 
 ## 🏗️ Estructura del proyecto
 
-La organización principal del código se encuentra dentro del paquete `cl.duoc.bitacoraescolar`.
+Código principal: `app/src/main/java/cl/duoc/bitacoraescolar/`.
 
-- `data/auth/`: gestión de la sesión.
-- `data/dao/`: acceso a los datos.
-- `data/database/`: configuración de la base de datos.
-- `data/model/`: entidades y modelos.
-- `data/repository/`: acceso a los datos desde la lógica de la aplicación.
-- `ui/auth/`: interfaz y lógica de inicio de sesión.
-- `ui/bitacora/`: creación de bitácoras.
-- `ui/dashboard/`: paneles de docente y estudiante.
-- `ui/theme/`: colores, tipografía y tema visual.
+```text
+cl.duoc.bitacoraescolar/
+├── MainActivity.kt
+├── data/
+│   ├── auth/              # Sesión del usuario
+│   ├── dao/               # Consultas y operaciones Room
+│   ├── database/          # Base de datos y conversores
+│   ├── model/             # Entidades y enumeraciones
+│   └── repository/        # Acceso a los datos
+├── domain/
+│   └── validation/
+│       ├── auth/
+│       │   ├── LoginValidator.kt
+│       │   └── CredencialesValidator.kt
+│       ├── docente/
+│       │   └── BitacoraValidator.kt
+│       └── estudiante/
+│           └── RegistroValidator.kt
+└── ui/
+    ├── auth/              # Inicio de sesión
+    ├── bitacora/          # Creación de bitácoras
+    ├── dashboard/         # Paneles y recordatorios
+    └── theme/             # Colores, tipografía y tema
+```
 
-## 🚀 Cómo ejecutar el proyecto
+### Validaciones por responsabilidad
 
-1. Instalar Android Studio.
-2. Descargar o clonar este repositorio.
-3. Abrir el proyecto desde Android Studio.
-4. Esperar a que termine la sincronización de Gradle.
-5. Configurar un emulador Android o conectar un dispositivo compatible.
-6. Ejecutar la aplicación mediante el botón **Run**.
+| Archivo | Reglas |
+|---|---|
+| `LoginValidator.kt` | Correo obligatorio, formato válido y contraseña obligatoria. |
+| `CredencialesValidator.kt` | Existencia del usuario y coincidencia de contraseña. |
+| `BitacoraValidator.kt` | Título, propósito e instrucciones obligatorios; preguntas orientadoras obligatorias en el formulario completo. |
+| `RegistroValidator.kt` | Contenido del registro no vacío. |
 
-La primera ejecución puede requerir descargar las dependencias del proyecto.
+Las reglas se mantienen separadas de las pantallas y de las entidades Room. El flujo general es pantalla → ViewModel → validador o repositorio, según la operación. El repositorio accede a los DAO y a la base de datos local.
 
-## 🔐 Seguridad y privacidad
+## 🚀 Instalación y ejecución
 
-- Utilizar exclusivamente cuentas y datos ficticios.
-- Restringir el acceso según el rol del usuario.
+1. Instalar Android Studio y el SDK de Android 36 mediante SDK Manager.
+2. Descargar o clonar el repositorio. Si se descarga un ZIP, descomprimirlo.
+3. Abrir en Android Studio la carpeta raíz que contiene `settings.gradle.kts` y `app/`.
+4. Configurar un JDK compatible (17) y sincronizar Gradle mediante **File → Sync Project with Gradle Files**.
+5. Crear un emulador con API 26 o superior, o conectar un teléfono Android con depuración USB habilitada.
+6. Seleccionar la configuración `app` y pulsar **Run**.
+
+La primera sincronización puede requerir conexión a Internet para descargar dependencias. No se necesita configurar un servidor externo de base de datos.
+
+## 🔑 Cuentas de prueba
+
+Las siguientes cuentas ficticias están definidas en los datos iniciales de `AppDatabase.kt`.
+
+| Rol | Correo | Contraseña de demostración |
+|---|---|---|
+| Docente | `docente1@duoc.cl` | `123456` |
+| Docente | `docente2@duoc.cl` | `123456` |
+| Estudiante | `estudiante1@duoc.cl` | `123456` |
+| Estudiante | `estudiante2@duoc.cl` | `123456` |
+
+## 🧪 Pruebas recomendadas
+
+| Caso | Resultado esperado |
+|---|---|
+| Inicio con credenciales válidas | Indicador de carga y acceso al panel correspondiente. |
+| Correo vacío o inválido | Mensaje de validación. |
+| Contraseña vacía o incorrecta | Mensaje de error y acceso denegado. |
+| Cierre de sesión de ambos roles | Indicador circular y regreso al inicio de sesión. |
+| Rotación después de cerrar el popup | El aviso permanece cerrado. |
+| Creación de bitácora con campos obligatorios vacíos | El formulario impide continuar. |
+| Registro de estudiante vacío | Se muestra un mensaje de validación. |
+| Guardar y volver a consultar datos | Los datos guardados permanecen disponibles localmente. |
+
+Estos casos son una pauta de verificación, no un reporte de pruebas ejecutadas. La compilación y el comportamiento en un dispositivo deben comprobarse en Android Studio.
+
+## 🔐 Seguridad y alcance
+
+- Usar únicamente datos y cuentas ficticias.
+- La sesión y los datos se gestionan localmente; no existe autenticación remota en esta versión.
+- La comparación de contraseñas es directa y no utiliza hashing seguro, por lo que no es adecuada para producción.
 - Evitar incorporar información personal real de estudiantes.
-- No utilizar GPS, micrófono ni información biométrica.
-- No asignar calificaciones automáticas ni tomar decisiones pedagógicas automatizadas.
+- La aplicación no está destinada a asignar calificaciones automáticas ni a tomar decisiones pedagógicas automatizadas.
 
-## 🧪 Pruebas
+## 🤝 Control de versiones
 
-Se deben comprobar, como mínimo, el inicio y cierre de sesión, el acceso según el rol, las operaciones con bitácoras y registros, la persistencia de los datos y las validaciones de los formularios.
+Git y GitHub permiten registrar los cambios del proyecto. Para guardar una actualización, revisar primero los archivos modificados y excluir configuraciones locales y credenciales.
 
-Las funciones adicionales deben verificarse en la versión final antes de considerarse completadas.
+```bash
+git status
+git add README.md
+git commit -m "docs: actualizar README de Bitácora Escolar"
+git push
+```
 
-## 🤝 Trabajo colaborativo
+## 📚 Documentación adicional
 
-El proyecto utiliza Git y GitHub para el control de versiones y el seguimiento de los cambios. La planificación de tareas y la distribución del trabajo se documentan mediante Trello, cuando corresponda.
+- [Organización de validaciones](ORGANIZACION_VALIDACIONES.md)
+- [Corrección del popup al rotar la pantalla](CORRECCION_POPUP_ROTACION.md)
 
-## 📚 Contexto académico
+---
 
 **Asignatura:** DSY1105 – Desarrollo de Aplicaciones Móviles  
 **Institución:** Duoc UC  
-**Proyecto:** Bitácora Escolar  
-**Tipo de entrega:** Producto Mínimo Viable académico
-
----
+**Tipo de entrega:** MVP académico
 
 Proyecto desarrollado con fines educativos.

@@ -1,5 +1,6 @@
 package cl.duoc.bitacoraescolar.data.repository
 
+import cl.duoc.bitacoraescolar.domain.validation.auth.CredencialesValidator
 import android.content.Context
 import cl.duoc.bitacoraescolar.data.database.AppDatabase
 import cl.duoc.bitacoraescolar.data.model.BitacoraEntity
@@ -20,7 +21,7 @@ class BitacoraRepository(context: Context) {
 
     suspend fun login(email: String, password: String): Result<UsuarioEntity> {
         val user = usuarioDao.getUsuarioByEmail(email.trim())
-        return if (user != null && user.passwordHash == password) {
+        return if (user != null && CredencialesValidator.sonValidas(user, password)) {
             Result.success(user)
         } else {
             Result.failure(Exception("Correo o contraseña incorrectos"))
@@ -70,14 +71,9 @@ class BitacoraRepository(context: Context) {
         }
     }
 
-    suspend fun contarEvidencias(registroId: Long) = registroDao.contarEvidencias(registroId)
-
     suspend fun agregarEvidencia(evidencia: EvidenciaEntity): Long {
         return registroDao.insertEvidencia(evidencia)
     }
-
-    suspend fun eliminarEvidencia(evidenciaId: Long): Boolean =
-        registroDao.eliminarEvidencia(evidenciaId) > 0
 
     fun getEvidenciasByRegistro(registroId: Long) = registroDao.getEvidenciasByRegistro(registroId)
 

@@ -1,5 +1,6 @@
 package cl.duoc.bitacoraescolar.ui.dashboard
 
+import cl.duoc.bitacoraescolar.domain.validation.docente.BitacoraValidator
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -51,10 +52,9 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
         cursoId: Long,
         asignaturaId: Long,
         docenteId: Long,
-        fechaBitacora: Long,
         onComplete: (Boolean, String?) -> Unit
     ) {
-        if (titulo.isBlank() || proposito.isBlank() || instrucciones.isBlank()) {
+        if (!BitacoraValidator.camposBasicosValidos(titulo, proposito, instrucciones)) {
             onComplete(false, "Todos los campos obligatorios deben ser completados")
             return
         }
@@ -71,8 +71,7 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
                     cursoId = cursoId,
                     asignaturaId = asignaturaId,
                     docenteId = docenteId,
-                    estado = EstadoBitacora.BORRADOR,
-                    fechaCreacion = fechaBitacora
+                    estado = EstadoBitacora.BORRADOR
                 )
                 repository.crearBitacora(nuevaBitacora)
                 onComplete(true, null)

@@ -1,5 +1,6 @@
 package cl.duoc.bitacoraescolar.ui.auth
 
+import cl.duoc.bitacoraescolar.domain.validation.auth.LoginValidator
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 data class LoginUiState(
     val emailInput: String = "",
@@ -47,25 +49,9 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
 
     fun login() {
         val state = _uiState.value
-        var hasError = false
-        var emailErr: String? = null
-        var passErr: String? = null
-
-        if (state.emailInput.isBlank()) {
-            emailErr = "El correo electrónico es obligatorio"
-            hasError = true
-        } else if (!android.util.Patterns.EMAIL_ADDRESS.matcher(state.emailInput).matches()) {
-            emailErr = "Ingrese un correo electrónico válido"
-            hasError = true
-        }
-
-        if (state.passwordInput.isBlank()) {
-            passErr = "La contraseña es obligatoria"
-            hasError = true
-        }
-
-        if (hasError) {
-            _uiState.value = state.copy(emailError = emailErr, passwordError = passErr)
+        val validation = LoginValidator.validate(state.emailInput, state.passwordInput)
+        if (!validation.isValid) {
+            _uiState.value = state.copy(emailError = validation.emailError, passwordError = validation.passwordError)
             return
         }
 
@@ -74,6 +60,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val result = repository.login(state.emailInput, state.passwordInput)
             result.onSuccess { user ->
+                delay(650) // Permite visualizar el indicador de carga al ingresar.
                 UserSession.login(user)
                 _uiState.value = _uiState.value.copy(isLoading = false, loggedInUser = user)
             }.onFailure { ex ->
