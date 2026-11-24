@@ -1,5 +1,8 @@
 package cl.duoc.bitacoraescolar.ui.dashboard
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +12,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.bitacoraescolar.data.auth.UserSession
+import cl.duoc.bitacoraescolar.domain.validation.docente.BitacoraValidator
 import cl.duoc.bitacoraescolar.data.model.AsignaturaEntity
 import cl.duoc.bitacoraescolar.data.model.BitacoraEntity
 import cl.duoc.bitacoraescolar.data.model.CursoEntity
@@ -304,12 +314,14 @@ fun DocenteBitacoraDetailView(
     val registros by viewModel.getRegistrosByBitacora(bitacora.id).collectAsState(initial = emptyList())
     var selectedRegistroForReview by remember { mutableStateOf<RegistroEntity?>(null) }
     var retroText by remember { mutableStateOf("") }
+    val asignaturas by viewModel.asignaturas.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(text = bitacora.titulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
+                Text(text = "Asignatura: ${asignaturas.find { it.id == bitacora.asignaturaId }?.nombre.orEmpty()}", style = MaterialTheme.typography.bodyMedium)
                 Text(text = "Propósito: ${bitacora.proposito}", style = MaterialTheme.typography.bodyMedium)
                 Text(text = "Instrucciones: ${bitacora.instrucciones}", style = MaterialTheme.typography.bodySmall)
                 Text(text = "Preguntas: ${bitacora.preguntasOrientadoras}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
@@ -393,30 +405,60 @@ fun CrearBitacoraDialog(
     var proposito by remember { mutableStateOf("") }
     var instrucciones by remember { mutableStateOf("") }
     var preguntas by remember { mutableStateOf("") }
-    var cursoSelectedId by remember { mutableLongStateOf(cursos.firstOrNull()?.id ?: 1L) }
-    var asignaturaSelectedId by remember { mutableLongStateOf(asignaturas.firstOrNull()?.id ?: 1L) }
+    var cursoSelectedId by remember { mutableLongStateOf(0L) }
+    var cursosExpanded by remember { mutableStateOf(false) }
+    val cursosOrdenados = cursos.sortedWith(compareBy<CursoEntity> {
+        if (it.nivel.contains("Medio")) 1 else 0
+    }.thenBy { it.nivel.substringBefore("°").toIntOrNull() ?: 0 }.thenBy { it.nombre })
+    var asignaturaNombre by remember { mutableStateOf("") }
+    val nivelSeleccionado = cursos.find { it.id == cursoSelectedId }?.nivel.orEmpty()
+    val asignaturaError = BitacoraValidator.asignatura(asignaturaNombre, nivelSeleccionado)
+    var guardando by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Crear Nueva Bitácora") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = titulo, onValueChange = { titulo = it }, label = { Text("Título *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = proposito, onValueChange = { proposito = it }, label = { Text("Propósito *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = instrucciones, onValueChange = { instrucciones = it }, label = { Text("Instrucciones *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = preguntas, onValueChange = { preguntas = it }, label = { Text("Preguntas Orientadoras") }, modifier = Modifier.fillMaxWidth())
 
-                Text("Curso: ${cursos.find { it.id == cursoSelectedId }?.nombre ?: ""}", style = MaterialTheme.typography.bodySmall)
-                Text("Asignatura: ${asignaturas.find { it.id == asignaturaSelectedId }?.nombre ?: ""}", style = MaterialTheme.typography.bodySmall)
+                Text("Curso *", style = MaterialTheme.typography.titleSmall)
+                OutlinedButton(
+                    onClick = { cursosExpanded = true },
+                    enabled = cursosOrdenados.isNotEmpty() && !guardando,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                ) {
+                    Text(cursos.find { it.id == cursoSelectedId }?.nombre ?: "Seleccionar curso", style = MaterialTheme.typography.bodyLarge)
+                }
+                OutlinedTextField(
+                    value = asignaturaNombre,
+                    onValueChange = { asignaturaNombre = it; errorMessage = null },
+                    enabled = nivelSeleccionado.isNotBlank() && !guardando,
+                    isError = asignaturaNombre.isNotBlank() && asignaturaError != null,
+                    supportingText = {
+                        Text(if (asignaturaNombre.isNotBlank() && asignaturaError != null) asignaturaError else "Escribe una asignatura del curso seleccionado")
+                    },
+                    label = { Text("Asignatura *") },
+                    placeholder = { Text("Ej. Matemáticas") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
+                if (nivelSeleccionado.isNotBlank()) {
+                    Text("Asignaturas permitidas: " + BitacoraValidator.asignaturasPermitidas(nivelSeleccionado).joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                }
                 errorMessage?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
         confirmButton = {
-            Button(onClick = {
+            Button(enabled = !guardando && cursos.any { it.id == cursoSelectedId } && asignaturaError == null, onClick = {
+                guardando = true
                 viewModel.crearBitacora(
                     titulo = titulo,
                     proposito = proposito,
@@ -425,9 +467,10 @@ fun CrearBitacoraDialog(
                     mes = 10,
                     anio = 2026,
                     cursoId = cursoSelectedId,
-                    asignaturaId = asignaturaSelectedId,
+                    asignaturaNombre = asignaturaNombre,
                     docenteId = docenteId,
                     onComplete = { success, error ->
+                        guardando = false
                         if (success) {
                             onDismiss()
                         } else {
@@ -445,6 +488,38 @@ fun CrearBitacoraDialog(
             }
         }
     )
+    if (cursosExpanded) {
+        Dialog(onDismissRequest = { cursosExpanded = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(
+                modifier = Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(0.85f),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text("Seleccionar curso", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Educación Básica", "Educación Media").forEachIndexed { index, nivel ->
+                            item { Text(nivel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 8.dp)) }
+                            items(cursosOrdenados.filter { it.nivel.contains("Medio") == (index == 1) }, key = { it.id }) { curso ->
+                                OutlinedButton(
+                                    onClick = { cursoSelectedId = curso.id; cursosExpanded = false },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                ) {
+                                    Text(curso.nombre, style = MaterialTheme.typography.bodyLarge)
+                                    if (cursoSelectedId == curso.id) {
+                                        Spacer(Modifier.weight(1f))
+                                        Icon(Icons.Default.CheckCircle, contentDescription = "Seleccionado")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    TextButton(onClick = { cursosExpanded = false }, modifier = Modifier.align(Alignment.End)) { Text("Cancelar") }
+                }
+            }
+        }
+    }
+
 }
 
 @Composable

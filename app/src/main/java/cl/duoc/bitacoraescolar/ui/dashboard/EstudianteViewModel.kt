@@ -21,14 +21,28 @@ class EstudianteViewModel(application: Application) : AndroidViewModel(applicati
     val recordatorios: StateFlow<List<RecordatorioEntity>> = repository.getRecordatorios()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val bitacorasPorCurso = mutableMapOf<Long, StateFlow<List<BitacoraEntity>>>()
+    private val registrosPorEstudiante = mutableMapOf<Long, StateFlow<List<RegistroEntity>>>()
+
     fun getBitacorasPublicadasPorCurso(cursoId: Long): StateFlow<List<BitacoraEntity>> {
-        return repository.getBitacorasPublicadasPorCurso(cursoId)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        return bitacorasPorCurso.getOrPut(cursoId) {
+            repository.getBitacorasPublicadasPorCurso(cursoId)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        }
     }
 
     fun getRegistrosByEstudiante(estudianteId: Long): StateFlow<List<RegistroEntity>> {
-        return repository.getRegistrosByEstudiante(estudianteId)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        return registrosPorEstudiante.getOrPut(estudianteId) {
+            repository.getRegistrosByEstudiante(estudianteId)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        }
+    }
+
+    suspend fun getBitacoraById(id: Long) = repository.getBitacoraById(id)
+
+    suspend fun getNombreAsignatura(bitacoraId: Long): String {
+        val bitacora = repository.getBitacoraById(bitacoraId) ?: return "Sin asignatura"
+        return repository.getAsignaturaById(bitacora.asignaturaId)?.nombre ?: "Sin asignatura"
     }
 
     suspend fun getRegistroByBitacoraYEstudiante(bitacoraId: Long, estudianteId: Long): RegistroEntity? {
@@ -75,7 +89,7 @@ class EstudianteViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun agregarEvidencia(registroId: Long, fileUri: String, nombreArchivo: String, tipo: String = "IMAGEN", onComplete: (Boolean) -> Unit) {
+    fun agregarEvidencia(registroId: Long, fileUri: String, nombreArchivo: String, tipo: String = "IMAGEN", onComplete: (Boolean, Boolean) -> Unit) {
         viewModelScope.launch {
             try {
                 val evidencia = EvidenciaEntity(
@@ -84,11 +98,20 @@ class EstudianteViewModel(application: Application) : AndroidViewModel(applicati
                     nombreArchivo = nombreArchivo,
                     tipo = tipo
                 )
-                repository.agregarEvidencia(evidencia)
-                onComplete(true)
+                val id = repository.agregarEvidencia(evidencia)
+                onComplete(id != -1L, id == -1L)
             } catch (_: Exception) {
-                onComplete(false)
+                onComplete(false, false)
             }
+        }
+    }
+
+    fun eliminarEvidencia(evidencia: EvidenciaEntity, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val success = try {
+                repository.eliminarEvidencia(evidencia.id, evidencia.registroId) > 0
+            } catch (_: Exception) { false }
+            onComplete(success)
         }
     }
 

@@ -36,6 +36,7 @@ class BitacoraRepository(context: Context) {
 
     fun getCursos() = cursoDao.getAllCursos()
     fun getAsignaturas() = cursoDao.getAllAsignaturas()
+    suspend fun obtenerOCrearAsignatura(nombre: String) = cursoDao.obtenerOCrearAsignatura(nombre)
     suspend fun getCursoById(id: Long) = cursoDao.getCursoById(id)
     suspend fun getAsignaturaById(id: Long) = cursoDao.getAsignaturaById(id)
 
@@ -72,8 +73,10 @@ class BitacoraRepository(context: Context) {
     }
 
     suspend fun agregarEvidencia(evidencia: EvidenciaEntity): Long {
-        return registroDao.insertEvidencia(evidencia)
+        return registroDao.insertarEvidenciaConLimite(evidencia)
     }
+
+    suspend fun eliminarEvidencia(id: Long, registroId: Long) = registroDao.eliminarEvidencia(id, registroId)
 
     fun getEvidenciasByRegistro(registroId: Long) = registroDao.getEvidenciasByRegistro(registroId)
 

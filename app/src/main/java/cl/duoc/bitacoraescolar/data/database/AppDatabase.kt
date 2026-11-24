@@ -69,6 +69,18 @@ abstract class AppDatabase : RoomDatabase() {
         private class DatabaseCallback : Callback() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
+                // Add missing courses without replacing existing rows or their bitacoras.
+                var nextId = 5L
+                for (grado in 1..12) {
+                    val nivel = if (grado <= 8) "$grado° Básico" else "${grado - 8}° Medio"
+                    for (letra in listOf("A", "B")) {
+                        val id = if (grado in 5..8 && letra == "A") (grado - 4).toLong() else nextId++
+                        db.execSQL(
+                            "INSERT OR IGNORE INTO cursos (id, nombre, nivel) VALUES (?, ?, ?)",
+                            arrayOf<Any>(id, "$nivel $letra", nivel)
+                        )
+                    }
+                }
                 // Restore the original published sample for existing installations too.
                 // Never replace a teacher's existing bitacora or student submissions.
                 db.execSQL("""
@@ -103,11 +115,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         private suspend fun populateDatabase(db: AppDatabase) {
             // 1. Cursos
-            val curso1 = CursoEntity(id = 1, nombre = "5° Básico A", nivel = "5° Básico")
-            val curso2 = CursoEntity(id = 2, nombre = "6° Básico A", nivel = "6° Básico")
-            val curso3 = CursoEntity(id = 3, nombre = "7° Básico A", nivel = "7° Básico")
-            val curso4 = CursoEntity(id = 4, nombre = "8° Básico A", nivel = "8° Básico")
-            db.cursoDao().insertCursos(listOf(curso1, curso2, curso3, curso4))
+            // Courses are initialized by onOpen, preserving existing foreign keys.
 
             // 2. Asignaturas
             val asig1 = AsignaturaEntity(id = 1, nombre = "Lenguaje y Comunicación")

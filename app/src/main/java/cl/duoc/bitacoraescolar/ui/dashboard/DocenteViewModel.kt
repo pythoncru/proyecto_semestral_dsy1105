@@ -50,10 +50,14 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
         mes: Int,
         anio: Int,
         cursoId: Long,
-        asignaturaId: Long,
+        asignaturaNombre: String,
         docenteId: Long,
         onComplete: (Boolean, String?) -> Unit
     ) {
+        if (asignaturaNombre.isBlank()) {
+            onComplete(false, "Ingresa la asignatura")
+            return
+        }
         if (!BitacoraValidator.camposBasicosValidos(titulo, proposito, instrucciones)) {
             onComplete(false, "Todos los campos obligatorios deben ser completados")
             return
@@ -61,6 +65,13 @@ class DocenteViewModel(application: Application) : AndroidViewModel(application)
 
         viewModelScope.launch {
             try {
+                val curso = repository.getCursoById(cursoId)
+                val nombreValido = curso?.let { BitacoraValidator.asignaturaCanonica(asignaturaNombre, it.nivel) }
+                if (nombreValido == null) {
+                    onComplete(false, "Asignatura no válida para el curso seleccionado")
+                    return@launch
+                }
+                val asignaturaId = repository.obtenerOCrearAsignatura(nombreValido)
                 val nuevaBitacora = BitacoraEntity(
                     titulo = titulo,
                     proposito = proposito,
