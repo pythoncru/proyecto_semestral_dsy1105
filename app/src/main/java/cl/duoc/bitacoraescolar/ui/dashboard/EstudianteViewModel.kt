@@ -9,30 +9,17 @@ import cl.duoc.bitacoraescolar.data.model.EstadoRegistro
 import cl.duoc.bitacoraescolar.data.model.EvidenciaEntity
 import cl.duoc.bitacoraescolar.data.model.RecordatorioEntity
 import cl.duoc.bitacoraescolar.data.model.RegistroEntity
-import cl.duoc.bitacoraescolar.data.network.FeriadoDto
 import cl.duoc.bitacoraescolar.data.repository.BitacoraRepository
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.collections.emptyList
 
 class EstudianteViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = BitacoraRepository(application)
 
     val recordatorios: StateFlow<List<RecordatorioEntity>> = repository.getRecordatorios()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    private val _feriados = MutableStateFlow<List<FeriadoDto>>(emptyList())
-    val feriados: StateFlow<List<FeriadoDto>> = _feriados.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            _feriados.value = repository.obtenerFeriados()
-        }
-    }
 
     private val bitacorasPorCurso = mutableMapOf<Long, StateFlow<List<BitacoraEntity>>>()
     private val registrosPorEstudiante = mutableMapOf<Long, StateFlow<List<RegistroEntity>>>()
@@ -62,6 +49,12 @@ class EstudianteViewModel(application: Application) : AndroidViewModel(applicati
         return repository.getRegistroByBitacoraYEstudiante(bitacoraId, estudianteId)
     }
 
+    fun editarRegistro(id: Long, onComplete: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            try { repository.editarRegistro(id); onComplete(true, null) }
+            catch (e: Exception) { onComplete(false, e.message) }
+        }
+    }
     fun guardarRegistro(
         bitacoraId: Long,
         estudianteId: Long,

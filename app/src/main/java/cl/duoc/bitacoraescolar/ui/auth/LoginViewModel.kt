@@ -20,7 +20,8 @@ data class LoginUiState(
     val passwordError: String? = null,
     val errorMessage: String? = null,
     val isLoading: Boolean = false,
-    val loggedInUser: UsuarioEntity? = null
+    val loggedInUser: UsuarioEntity? = null,
+    val pendingStudent: UsuarioEntity? = null
 )
 
 class LoginViewModel(application: Application) : AndroidViewModel(application) {
@@ -61,8 +62,12 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             val result = repository.login(state.emailInput, state.passwordInput)
             result.onSuccess { user ->
                 delay(650) // Permite visualizar el indicador de carga al ingresar.
-                UserSession.login(user)
-                _uiState.value = _uiState.value.copy(isLoading = false, loggedInUser = user)
+                if (user.rol == cl.duoc.bitacoraescolar.data.model.Rol.ESTUDIANTE) {
+                    _uiState.value = _uiState.value.copy(isLoading = false, pendingStudent = user)
+                } else {
+                    UserSession.login(user)
+                    _uiState.value = _uiState.value.copy(isLoading = false, loggedInUser = user)
+                }
             }.onFailure { ex ->
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
@@ -70,5 +75,26 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         }
+    }
+    fun confirmarCurso(nombre: String) {
+        val state = _uiState.value
+        val user = state.pendingStudent ?: return
+        if (state.isLoading) return
+        _uiState.value = state.copy(isLoading = true, errorMessage = null)
+        viewModelScope.launch {
+            try {
+                val updated = repository.seleccionarCurso(user, nombre)
+                UserSession.login(updated)
+                _uiState.value = _uiState.value.copy(isLoading = false, pendingStudent = null, loggedInUser = updated)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = e.message ?: "No se pudo guardar el curso")
+            }
+        }
+    }
+    fun cancelarCurso() {
+        if (_uiState.value.isLoading) return
+        UserSession.logout()
+        _uiState.value = _uiState.value.copy(pendingStudent = null, errorMessage = null)
     }
 }

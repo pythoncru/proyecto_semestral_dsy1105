@@ -81,6 +81,9 @@ abstract class AppDatabase : RoomDatabase() {
                         )
                     }
                 }
+                for ((index, nombre) in listOf("Lenguaje y Comunicación", "Matemáticas", "Ciencias Naturales", "Historia y Geografía").withIndex()) {
+                    db.execSQL("INSERT OR IGNORE INTO asignaturas (id,nombre) VALUES (?,?)", arrayOf<Any>(index+1,nombre))
+                }
                 // Restore the original published sample for existing installations too.
                 // Never replace a teacher's existing bitacora or student submissions.
                 db.execSQL("""

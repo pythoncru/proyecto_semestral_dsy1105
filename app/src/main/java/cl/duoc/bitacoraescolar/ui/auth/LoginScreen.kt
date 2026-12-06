@@ -42,6 +42,40 @@ fun LoginScreen(
     LaunchedEffect(uiState.loggedInUser) {
         uiState.loggedInUser?.let { onLoginSuccess(it.rol) }
     }
+    if (uiState.pendingStudent != null) {
+        var nivel by remember { mutableStateOf("Básico") }
+        var elegido by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = viewModel::cancelarCurso,
+            title = { Text("Selecciona tu curso") },
+            text = {
+                Column(Modifier.fillMaxWidth()) {
+                    Text("Tu curso se guardará en tu cuenta.")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Básico", "Medio").forEach { n ->
+                            FilterChip(selected = nivel == n, onClick = { nivel = n; elegido = "" }, label = { Text(n) }, enabled = !uiState.isLoading)
+                        }
+                    }
+                    Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                        for (grado in 1..(if (nivel == "Básico") 8 else 4)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("A", "B").forEach { seccion ->
+                                    val curso = "$grado° $nivel $seccion"
+                                    OutlinedButton(onClick = { elegido = curso }, enabled = !uiState.isLoading, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                                        Text(if (elegido == curso) "✓ $grado° $seccion" else "$grado° $seccion")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (elegido.isNotEmpty()) Text("Seleccionado: $elegido")
+                    uiState.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = { Button(onClick = { viewModel.confirmarCurso(elegido) }, enabled = elegido.isNotEmpty() && !uiState.isLoading) { Text(if (uiState.isLoading) "Guardando…" else "Confirmar e ingresar") } },
+            dismissButton = { TextButton(onClick = viewModel::cancelarCurso, enabled = !uiState.isLoading) { Text("Cancelar") } }
+        )
+    }
     val cuentas = listOf(
         Triple("Docente 1", "docente1@duoc.cl", Azul),
         Triple("Docente 2", "docente2@duoc.cl", Verde),

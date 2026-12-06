@@ -14,6 +14,7 @@ object UserSession {
     }
 
     fun logout() {
+        cl.duoc.bitacoraescolar.data.remote.BackendAuth.clear()
         _currentUser.value = null
     }
 

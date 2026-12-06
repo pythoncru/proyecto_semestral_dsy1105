@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import cl.duoc.bitacoraescolar.data.auth.UserSession
 import cl.duoc.bitacoraescolar.data.model.Rol
 import cl.duoc.bitacoraescolar.ui.auth.LoginScreen

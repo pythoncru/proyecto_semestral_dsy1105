@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -72,10 +73,8 @@ import cl.duoc.bitacoraescolar.data.model.BitacoraEntity
 import cl.duoc.bitacoraescolar.data.model.EvidenciaEntity
 import cl.duoc.bitacoraescolar.data.model.RecordatorioEntity
 import cl.duoc.bitacoraescolar.data.model.RegistroEntity
-import cl.duoc.bitacoraescolar.data.network.FeriadoDto
 import androidx.activity.result.PickVisualMediaRequest
 import kotlinx.coroutines.launch
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,7 +82,7 @@ fun EstudianteDashboardScreen(
     onLogout: () -> Unit,
     darkMode: Boolean = false,
     onToggleTheme: () -> Unit = {},
-    viewModel: EstudianteViewModel = viewModel()
+    viewModel: EstudianteViewModel = viewModel(key = "Estudiante-" + cl.duoc.bitacoraescolar.data.remote.BackendAuth.token.hashCode())
 ) {
     val currentUser by UserSession.currentUser.collectAsState()
     val user = currentUser ?: return
@@ -99,7 +98,6 @@ fun EstudianteDashboardScreen(
     val bitacorasPublicadas by bitacorasFlow.collectAsState()
     val misRegistros by registrosFlow.collectAsState()
     val recordatorios by viewModel.recordatorios.collectAsState()
-    val feriados by viewModel.feriados.collectAsState()
 
     RecordatorioPopup(usuarioId = estudianteId, recordatorios = recordatorios)
 
@@ -169,11 +167,6 @@ fun EstudianteDashboardScreen(
                         onClick = { selectedTab = 2 },
                         text = { Text("Recordatorios (${recordatorios.size})") }
                     )
-                    Tab(
-                        selected = selectedTab == 3,
-                        onClick = { selectedTab = 3 },
-                        text = { Text("Feriados (${feriados.size})") }
-                    )
                 }
 
                 when (selectedTab) {
@@ -199,7 +192,6 @@ fun EstudianteDashboardScreen(
                         }
                     })
                     2 -> EstudianteRecordatoriosList(recordatorios = recordatorios)
-                    3 -> EstudianteFeriadosList(feriados = feriados)
                 }
             }
         }
@@ -278,14 +270,17 @@ fun EstudianteResponderBitacoraView(
     var preview by remember { mutableStateOf<EvidenciaEntity?>(null) }
     var eliminar by remember { mutableStateOf<EvidenciaEntity?>(null) }
     var guardando by remember { mutableStateOf(false) }
+
     var errorLimite by rememberSaveable { mutableStateOf(false) }
 
     // Photo Picker launcher (Recurso nativo 1)
+    var galeriaRegistro by rememberSaveable { mutableStateOf<Long?>(null) }
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         uri?.let {
-            val regId = existingRegistro?.id
+            val regId = galeriaRegistro ?: existingRegistro?.id
+            galeriaRegistro = null
             if (regId != null) {
                 try { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
                 viewModel.agregarEvidencia(regId, it.toString(), "Evidencia_Galeria_${System.currentTimeMillis()}.jpg", "FOTO") { success, limite ->
@@ -314,12 +309,29 @@ fun EstudianteResponderBitacoraView(
         if (success && uri != null && path != null && regId != null && File(path).length() > 0) {
             viewModel.agregarEvidencia(regId, uri, File(path).name, "FOTO") { ok, limite ->
                 if (limite) errorLimite = true
-                if (!ok) File(path).delete()
+                File(path).delete()
                 mensajeEstado = if (ok) "Foto adjuntada correctamente." else "No se pudo adjuntar la foto."
             }
         } else {
             path?.let { File(it).delete() }
             mensajeEstado = if (success) "No se pudo guardar la foto." else "Captura cancelada."
+        }
+    }
+
+    fun conBorrador(action: (Long) -> Unit) {
+        val id = existingRegistro?.id
+        if (id != null) { action(id); return }
+        guardando = true
+        viewModel.guardarRegistro(bitacora.id, estudianteId, contenidoText, esEnvio = false) { ok, err ->
+            if (!ok) { guardando = false; mensajeEstado = err }
+            else scope.launch {
+                try {
+                    existingRegistro = viewModel.getRegistroByBitacoraYEstudiante(bitacora.id, estudianteId)
+                    val savedId = existingRegistro?.id ?: error("No se encontró el borrador guardado")
+                    action(savedId)
+                } catch (e: Exception) { mensajeEstado = e.message }
+                finally { guardando = false }
+            }
         }
     }
 
@@ -401,9 +413,10 @@ fun EstudianteResponderBitacoraView(
                             if (evidencias.size >= 5) {
                                 errorLimite = true
                             } else {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
+                                conBorrador { id ->
+                                    galeriaRegistro = id
+                                    photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -414,12 +427,9 @@ fun EstudianteResponderBitacoraView(
                     }
                     OutlinedButton(
                         onClick = {
-                            val regId = existingRegistro?.id
                             if (evidencias.size >= 5) {
                                 errorLimite = true
-                            } else if (regId == null) {
-                                mensajeEstado = "Primero guarda un borrador antes de tomar una foto."
-                            } else {
+                            } else conBorrador { regId ->
                                 try {
                                     val dir = File(context.filesDir, "evidencias_camara")
                                     dir.mkdirs()
@@ -466,52 +476,52 @@ fun EstudianteResponderBitacoraView(
 
         item {
             if (cargado && !puedeEditar) {
-                Button(onClick = { editando = true; mensajeEstado = null }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { existingRegistro?.id?.let { id -> viewModel.editarRegistro(id) { ok, err -> if (ok) { editando = true; enviado = false; mensajeEstado = null } else mensajeEstado = err } } }, modifier = Modifier.fillMaxWidth()) {
                     Text("Editar bitácora")
                 }
             } else if (puedeEditar) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
-                        enabled = puedeEditar && !guardando,
-                        onClick = {
-                            guardando = true
-                            viewModel.guardarRegistro(bitacora.id, estudianteId, contenidoText, esEnvio = false) { success, err ->
-                                guardando = false
-                                if (success) {
-                                    scope.launch { existingRegistro = viewModel.getRegistroByBitacoraYEstudiante(bitacora.id, estudianteId) }
-                                    enviado = false
-                                    mensajeEstado = "Borrador guardado exitosamente."
-                                } else {
-                                    mensajeEstado = err
-                                }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    enabled = puedeEditar && !guardando,
+                    onClick = {
+                        guardando = true
+                        viewModel.guardarRegistro(bitacora.id, estudianteId, contenidoText, esEnvio = false) { success, err ->
+                            guardando = false
+                            if (success) {
+                                scope.launch { existingRegistro = viewModel.getRegistroByBitacoraYEstudiante(bitacora.id, estudianteId) }
+                                enviado = false
+                                mensajeEstado = "Borrador guardado exitosamente."
+                            } else {
+                                mensajeEstado = err
                             }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Guardar Borrador")
-                    }
-
-                    Button(
-                        enabled = puedeEditar && !guardando,
-                        onClick = {
-                            guardando = true
-                            viewModel.guardarRegistro(bitacora.id, estudianteId, contenidoText, esEnvio = true) { success, err ->
-                                guardando = false
-                                if (success) {
-                                    scope.launch { existingRegistro = viewModel.getRegistroByBitacoraYEstudiante(bitacora.id, estudianteId) }
-                                    enviado = true
-                                    editando = false
-                                    mensajeEstado = "¡Registro enviado correctamente al docente!"
-                                } else {
-                                    mensajeEstado = err
-                                }
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Enviar al Docente")
-                    }
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Guardar Borrador")
                 }
+
+                Button(
+                    enabled = puedeEditar && !guardando,
+                    onClick = {
+                        guardando = true
+                        viewModel.guardarRegistro(bitacora.id, estudianteId, contenidoText, esEnvio = true) { success, err ->
+                            guardando = false
+                            if (success) {
+                                scope.launch { existingRegistro = viewModel.getRegistroByBitacoraYEstudiante(bitacora.id, estudianteId) }
+                                enviado = true
+                                editando = false
+                                mensajeEstado = "¡Registro enviado correctamente al docente!"
+                            } else {
+                                mensajeEstado = err
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Enviar al Docente")
+                }
+            }
             }
         }
     }
@@ -580,46 +590,6 @@ fun EstudianteRecordatoriosList(
     }
 }
 
-@Composable
-fun EstudianteFeriadosList(
-    feriados: List<FeriadoDto>
-) {
-    if (feriados.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Cargando calendario de feriados o sin conexión...")
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(feriados) { feriado ->
-                AnimatedVisibility(visible = true, enter = fadeIn()) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = feriado.localName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Fecha: ${feriado.date}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Referencia: ${feriado.name}",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun EvidenciaFoto(uri: String, modifier: Modifier, scale: ContentScale) {
@@ -628,6 +598,11 @@ private fun EvidenciaFoto(uri: String, modifier: Modifier, scale: ContentScale) 
     LaunchedEffect(uri) {
         bitmap = withContext(Dispatchers.IO) {
             try {
+                if (uri.startsWith("remote:")) {
+                    val json = org.json.JSONObject(cl.duoc.bitacoraescolar.data.remote.BackendAuth.request("evidencias/${uri.substringAfter(":")}"))
+                    val bytes = android.util.Base64.decode(json.getString("imagen"), android.util.Base64.DEFAULT)
+                    return@withContext BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                }
                 val parsed = Uri.parse(uri)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, bounds) }
