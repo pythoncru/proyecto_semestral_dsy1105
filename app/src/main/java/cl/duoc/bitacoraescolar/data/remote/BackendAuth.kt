@@ -7,7 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object BackendAuth {
-    const val BASE_URL = "http://10.0.2.2:8080/api"
+    var BASE_URL = "http://10.0.2.2:8080/api"
     @Volatile var token: String? = null
         private set
 

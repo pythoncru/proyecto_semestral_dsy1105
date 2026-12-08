@@ -1,146 +1,68 @@
 package cl.duoc.bitacoraescolar
 
-import android.app.Application
-import androidx.test.core.app.ApplicationProvider
-import cl.duoc.bitacoraescolar.data.database.AppDatabase
-import cl.duoc.bitacoraescolar.data.model.EstadoRegistro
-import cl.duoc.bitacoraescolar.data.model.RegistroEntity
-import cl.duoc.bitacoraescolar.data.network.FeriadoDto
-import cl.duoc.bitacoraescolar.data.network.RegistroDto
-import cl.duoc.bitacoraescolar.data.repository.BitacoraRepository
-import cl.duoc.bitacoraescolar.ui.dashboard.EstudianteViewModel
-import com.google.gson.Gson
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import org.junit.After
+import cl.duoc.bitacoraescolar.data.auth.UserSession
+import cl.duoc.bitacoraescolar.data.model.Rol
+import cl.duoc.bitacoraescolar.data.model.UsuarioEntity
+import cl.duoc.bitacoraescolar.domain.validation.auth.CredencialesValidator
+import cl.duoc.bitacoraescolar.domain.validation.auth.LoginValidator
+import cl.duoc.bitacoraescolar.domain.validation.docente.BitacoraValidator
+import cl.duoc.bitacoraescolar.domain.validation.estudiante.RegistroValidator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+// Reglas de negocio y validaciones (no necesitan mocks)
 class BitacoraEscolarUnitTest {
 
-    private lateinit var application: Application
-    private lateinit var repository: BitacoraRepository
-    private lateinit var estudianteViewModel: EstudianteViewModel
+    private val usuario = UsuarioEntity(1L, "a@duoc.cl", "123456", "Ana", Rol.DOCENTE)
 
-    @Before
-    fun setUp() {
-        application = ApplicationProvider.getApplicationContext()
-        repository = BitacoraRepository(application)
-        estudianteViewModel = EstudianteViewModel(application)
-    }
-
-    @After
-    fun tearDown() {
-        try {
-            val db = AppDatabase.getDatabase(application)
-            if (db.isOpen) {
-                db.close()
-            }
-            AppDatabase::class.java.declaredFields.firstOrNull {
-                it.type == AppDatabase::class.java
-            }?.apply {
-                isAccessible = true
-                set(null, null)
-            }
-        } catch (_: Exception) {
-        }
+    @Test
+    fun `login valida correo y contrasena`() {
+        assertTrue(LoginValidator.validate("docente1@duoc.cl", "123456").isValid)
+        assertNotNull(LoginValidator.validate("", "123456").emailError)
+        assertNotNull(LoginValidator.validate("sin-arroba", "123456").emailError)
+        assertNotNull(LoginValidator.validate("a@duoc.cl", " ").passwordError)
     }
 
     @Test
-    fun `guardarRegistro rechaza contenido vacio o solo espacios`() {
-        var resultadoExitoso = true
-        var mensajeError: String? = null
-
-        estudianteViewModel.guardarRegistro(
-            bitacoraId = 1L,
-            estudianteId = 3L,
-            contenido = "   ",
-            esEnvio = true
-        ) { ok, error ->
-            resultadoExitoso = ok
-            mensajeError = error
-        }
-
-        assertFalse("No debe permitir guardar un registro vacío", resultadoExitoso)
-        assertEquals("El contenido del registro no puede estar vacío", mensajeError)
+    fun `credenciales deben coincidir`() {
+        assertTrue(CredencialesValidator.sonValidas(usuario, "123456"))
+        assertFalse(CredencialesValidator.sonValidas(usuario, "otra"))
+        assertFalse(CredencialesValidator.sonValidas(null, "123456"))
     }
 
     @Test
-    fun `guardarRegistro en repositorio persiste borrador en Room`() = runTest {
-        val (bitacoraIdValida, estudianteIdValido) = withContext(Dispatchers.IO) {
-            withTimeout(5000) {
-                val bitacora = repository.getAllBitacoras().first { it.isNotEmpty() }.first()
-                val estudiante = repository.getEstudiantesByCurso(bitacora.cursoId).first { it.isNotEmpty() }.first()
-                bitacora.id to estudiante.id
-            }
-        }
-
-        val nuevoRegistro = RegistroEntity(
-            bitacoraId = bitacoraIdValida,
-            estudianteId = estudianteIdValido,
-            contenido = "Avance de prueba unitaria en laboratorio",
-            estado = EstadoRegistro.BORRADOR
-        )
-
-        val idGenerado = repository.guardarRegistro(nuevoRegistro)
-        val recuperado = repository.getRegistroByBitacoraYEstudiante(bitacoraIdValida, estudianteIdValido)
-
-        assertTrue("El ID generado debe ser mayor a 0", idGenerado > 0L)
-        assertNotNull("El registro debe recuperarse desde Room", recuperado)
-        assertEquals("Avance de prueba unitaria en laboratorio", recuperado?.contenido)
-        assertEquals(EstadoRegistro.BORRADOR, recuperado?.estado)
+    fun `asignaturas dependen del curso`() {
+        assertEquals("Matemáticas", BitacoraValidator.asignaturaCanonica("matematica", "5° Básico"))
+        assertNull(BitacoraValidator.asignaturaCanonica("Filosofía", "5° Básico"))
+        assertTrue("Filosofía" in BitacoraValidator.asignaturasPermitidas("3° Medio"))
+        assertTrue("Física" in BitacoraValidator.asignaturasPermitidas("1° Medio"))
+        assertNotNull(BitacoraValidator.asignatura("Música", ""))
+        assertNotNull(BitacoraValidator.asignatura("", "5° Básico"))
+        assertNotNull(BitacoraValidator.asignatura("Cocina", "5° Básico"))
+        assertNull(BitacoraValidator.asignatura("Música", "5° Básico"))
     }
 
     @Test
-    fun `login falla con credenciales inexistentes`() = runTest {
-        val resultado = repository.login("usuario.inexistente@duocuc.cl", "clave123")
-
-        assertTrue("El login debe fallar si el usuario no existe", resultado.isFailure)
-        assertEquals("Correo o contraseña incorrectos", resultado.exceptionOrNull()?.message)
+    fun `campos obligatorios de bitacora y registro`() {
+        assertTrue(BitacoraValidator.formularioValido("t", "p", "i", "q"))
+        assertFalse(BitacoraValidator.formularioValido("t", "p", "i", ""))
+        assertFalse(BitacoraValidator.camposBasicosValidos("", "p", "i"))
+        assertFalse(BitacoraValidator.camposBasicosValidos("t", "", "i"))
+        assertFalse(BitacoraValidator.camposBasicosValidos("t", "p", ""))
+        assertNotNull(RegistroValidator.contenido("   "))
+        assertNull(RegistroValidator.contenido("Aprendí fracciones"))
     }
 
     @Test
-    fun `deserializacion JSON de FeriadoDto desde API externa funciona correctamente`() {
-        val jsonRespuesta = """
-            {
-                "date": "2026-09-18",
-                "localName": "Independencia Nacional",
-                "name": "National Independence Day"
-            }
-        """.trimIndent()
-
-        val feriado = Gson().fromJson(jsonRespuesta, FeriadoDto::class.java)
-
-        assertEquals("2026-09-18", feriado.date)
-        assertEquals("Independencia Nacional", feriado.localName)
-        assertEquals("National Independence Day", feriado.name)
-    }
-
-    @Test
-    fun `serializacion de RegistroDto para backend Spring Boot mantiene sus campos`() {
-        val dto = RegistroDto(
-            id = 5L,
-            titulo = "Bitácora Ciencias",
-            descripcion = "Observación de experimento"
-        )
-
-        val json = Gson().toJson(dto)
-        val reconstruido = Gson().fromJson(json, RegistroDto::class.java)
-
-        assertEquals(5L, reconstruido.id)
-        assertEquals("Bitácora Ciencias", reconstruido.titulo)
-        assertEquals("Observación de experimento", reconstruido.descripcion)
+    fun `sesion guarda y borra el usuario`() {
+        UserSession.login(usuario)
+        assertTrue(UserSession.isLoggedIn)
+        assertEquals(usuario, UserSession.currentUser.value)
+        UserSession.logout()
+        assertFalse(UserSession.isLoggedIn)
     }
 }

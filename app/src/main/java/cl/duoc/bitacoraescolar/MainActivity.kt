@@ -26,6 +26,7 @@ import cl.duoc.bitacoraescolar.ui.auth.LoginScreen
 import cl.duoc.bitacoraescolar.ui.dashboard.DocenteDashboardScreen
 import cl.duoc.bitacoraescolar.ui.dashboard.EstudianteDashboardScreen
 import cl.duoc.bitacoraescolar.ui.theme.BitacoraEscolarTheme
+import cl.duoc.bitacoraescolar.ui.feriados.FeriadosButton
 
 class MainActivity : ComponentActivity() {
     private var darkMode by mutableStateOf(false)
@@ -81,6 +82,11 @@ fun MainAppNav(darkMode: Boolean, onToggleTheme: () -> Unit) {
                     onToggleTheme = onToggleTheme
                 )
             }
+        }
+        if (currentUser != null) {
+            FeriadosButton(
+                Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(16.dp)
+            )
         }
         if (signingOut) {
             Box(
